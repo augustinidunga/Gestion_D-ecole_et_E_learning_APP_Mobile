@@ -1,4 +1,4 @@
-# EduConnect — Gestion d'Écoles & E-Learning (Flutter)
+ # EduConnect — Gestion d'Écoles & E-Learning (Flutter)
 
 Application mobile/web Flutter construite d'après un **cahier de cadrage** et un document de **choix technologiques** :
 trois profils (Étudiant, Enseignant, Administrateur) dont les fonctionnalités sont reliées entre elles.
@@ -9,15 +9,15 @@ Le projet fonctionne aujourd'hui en **mode démonstration locale** (données en 
 ## 1. Cahier des charges
 
 ### 1.1 Objectif
-Fournir une plateforme unique de gestion scolaire et d'e-learning couvrant l'académique, les évaluations, les présences, les finances et la communication, pour trois profils d'utilisateurs.
-
-### 1.2 Acteurs
-| Acteur | Rôle |
-|---|---|
-| Étudiant | Consulte cours/quiz/devoirs, passe les quiz, dépose les devoirs, paie les frais, consulte notes/présences/bulletin. |
-| Enseignant | Publie cours/contenus/quiz/devoirs, corrige, saisit les notes, marque les présences, suit les statistiques. |
-| Administrateur | Gère comptes, classes, cours, emplois du temps, inscriptions, finances, annonces. |
-
+Fournir une plateforme unique de gestion scolaire et d'e-learning couvrant l'académique, les évaluations, les présences, l                                                  es finances et la communication, pour trois profils d'utilisateurs.               
+ 
+# ## 1.2 Acteurs
+|  Acteur | Rôle |
+|-- -|---|
+| Étudiant | Consulte cours/quiz/devoirs, passe les quiz, dépose les devoirs, paie les frais, consulte note s/présences/bulletin. |
+| Ens eignant | Publie cours/contenus/quiz/devoirs, corrige, saisit les notes, marque les présences, suit l es statistiques. |
+| Admin istrateur | Gère comptes, classes, cours, emplois du temps, inscriptions, finances, annonces. |
+                                              
 ### 1.3 Exigences fonctionnelles par profil
 
 #### Étudiant

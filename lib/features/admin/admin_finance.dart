@@ -4,221 +4,769 @@ import 'package:provider/provider.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/app_state.dart';
+import '../../data/models.dart';
 
-class AdminFinance extends StatelessWidget {
+class AdminFinance extends StatefulWidget {
   const AdminFinance({super.key});
+  @override
+  State<AdminFinance> createState() => _AdminFinanceState();
+}
 
+class _AdminFinanceState extends State<AdminFinance> {
   int _n(dynamic v) => double.tryParse('$v')?.round() ?? 0;
 
-  DataRow _row(BuildContext context, AppState s, Map a) {
-    final status =
-        '${a['status'] ?? (_n(a['balance']) <= 0 ? 'paid' : 'unpaid')}';
-    final label = {'paid': 'Soldé', 'partial': 'Partiel'}[status] ?? 'Impayé';
-    final color = status == 'paid'
-        ? AppColors.accent
-        : status == 'partial'
-            ? Colors.orange
-            : AppColors.warn;
-    final name = s.userById('${a['student']['id']}')?.name ??
-        '${a['student']['name'] ?? a['student']['full_name'] ?? ''}';
-    return DataRow(cells: [
-      DataCell(Text(name,
-          style: const TextStyle(fontWeight: FontWeight.w700))),
-      DataCell(Text(fmtMoney(_n(a['total_due'])))),
-      DataCell(Text(fmtMoney(_n(a['total_paid'])))),
-      DataCell(Text(fmtMoney(_n(a['balance'])))),
-      DataCell(StatusChip(label, color)),
-      DataCell(_actions(context, s, a, name)),
-    ]);
-  }
+  // ═════════════════════════════════════════════════════════════════
+  // MODAL : VALIDER UN PAIEMENT MANUEL
+  // ═════════════════════════════════════════════════════════════════
+  void _showMarkPaidModal(Invoice invoice) {
+    String method = 'Espèces';
+    final phoneCtrl = TextEditingController();
+    bool isLoading = false;
 
-  Widget _actions(BuildContext context, AppState s, Map a, String name) {
-    Widget btn(IconData i, String tip, VoidCallback f, {Color? c}) =>
-        IconButton(
-          icon: Icon(i, size: 18, color: c),
-          tooltip: tip,
-          visualDensity: VisualDensity.compact,
-          onPressed: f,
-        );
-
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      btn(Icons.visibility_outlined, 'Voir', () {
-        showDialog(
-          context: context,
-          builder: (_) => AlertDialog(
-            title: Text(name),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Total dû : ${fmtMoney(_n(a['total_due']))}'),
-                Text('Payé : ${fmtMoney(_n(a['total_paid']))}'),
-                Text('Reste : ${fmtMoney(_n(a['balance']))}'),
-              ],
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setModalState) => Dialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(color: AppColors.accent.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
+                        child: const Icon(Icons.payments, color: AppColors.accent),
+                      ),
+                      const SizedBox(width: 12),
+                      const Text('Valider le paiement', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                      const Spacer(),
+                      IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close)),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  Text('Facture : ${invoice.label}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                  Text('Montant : ${fmtMoney(invoice.amount)}', style: TextStyle(color: Neumo.of(context).textMuted)),
+                  const SizedBox(height: 16),
+                  
+                  DropdownButtonFormField<String>(
+                    value: method,
+                    decoration: _inputDeco('Mode de paiement', Icons.account_balance_wallet, context),
+                    items: const [
+                      DropdownMenuItem(value: 'Espèces', child: Text('Espèces')),
+                      DropdownMenuItem(value: 'Mobile Money', child: Text('Mobile Money')),
+                      DropdownMenuItem(value: 'Carte Bancaire', child: Text('Carte Bancaire')),
+                      DropdownMenuItem(value: 'Virement', child: Text('Virement')),
+                    ],
+                    onChanged: (v) => setModalState(() => method = v ?? 'Espèces'),
+                  ),
+                  const SizedBox(height: 12),
+                  
+                  TextField(
+                    controller: phoneCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration: _inputDeco('Numéro de téléphone (Mobile Money)', Icons.phone, context),
+                  ),
+                  
+                  const SizedBox(height: 24),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          child: const Text('Annuler'),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: isLoading ? null : () async {
+                            setModalState(() => isLoading = true);
+                            final success = await context.read<AppState>().payInvoice(invoice, method, phoneCtrl.text);
+                            if (!context.mounted) return;
+                            Navigator.pop(ctx);
+                            if (success) {
+                              toast(context, 'Paiement validé avec succès.');
+                            } else {
+                              toast(context, 'Erreur : vérifiez le numéro de téléphone.');
+                            }
+                          },
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.accent,
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          child: isLoading
+                              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                              : const Text('Confirmer'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Fermer'),
-              ),
-            ],
           ),
-        );
-      }),
-      btn(Icons.payments_outlined, 'Paiement', () {
-        // TODO: enregistrer un paiement manuel (backend à ajouter)
-        toast(context, 'Paiement : à brancher.');
-      }, c: AppColors.accent),
-      btn(Icons.edit_outlined, 'Modifier', () {
-        // TODO: modifier le compte / les frais de l'étudiant
-        toast(context, 'Modifier : à brancher.');
-      }),
-      btn(Icons.delete_outline, 'Supprimer', () async {
-        final ok = await showDialog<bool>(
-          context: context,
-          builder: (_) => AlertDialog(
-            title: const Text('Supprimer ?'),
-            content: Text('Confirmer la suppression pour $name.'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Annuler'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('Supprimer'),
-              ),
-            ],
-          ),
-        );
-        if (ok == true && context.mounted) {
-          // TODO: appel de suppression
-          toast(context, 'Suppression : à brancher.');
-        }
-      }, c: Colors.red),
-    ]);
+        ),
+      ),
+    );
   }
 
+  // ═════════════════════════════════════════════════════════════════
+  // MODAL : CONFIRMER LA SUPPRESSION
+  // ═════════════════════════════════════════════════════════════════
+  void _showDeleteConfirmation(Invoice invoice) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('Supprimer la facture ?', style: TextStyle(fontWeight: FontWeight.w800)),
+        content: Text('Voulez-vous vraiment supprimer définitivement la facture "${invoice.label}" ? Cette action est irréversible.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () {
+              context.read<AppState>().deleteInvoice(invoice);
+              Navigator.pop(ctx);
+              toast(context, 'Facture supprimée.');
+            },
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            child: const Text('Supprimer'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ═════════════════════════════════════════════════════════════════
+  // MODAL : ACCORDER UNE BOURSE
+  // ═════════════════════════════════════════════════════════════════
+  void _showGrantScholarshipModal() {
+    final s = context.read<AppState>();
+    if (s.students.isEmpty) {
+      toast(context, 'Aucun étudiant disponible.');
+      return;
+    }
+
+    String? selectedStudent;
+    final labelCtrl = TextEditingController(text: 'Bourse sur mérite');
+    final discountCtrl = TextEditingController(text: '20');
+    bool isLoading = false;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setModalState) => Dialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 450),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(color: AppColors.primary.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
+                        child: const Icon(Icons.card_giftcard, color: AppColors.primary),
+                      ),
+                      const SizedBox(width: 12),
+                      const Text('Accorder une bourse', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                      const Spacer(),
+                      IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close)),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  
+                  DropdownButtonFormField<String>(
+                    value: selectedStudent,
+                    decoration: _inputDeco('Étudiant', Icons.person, context),
+                    items: s.students.map((st) => DropdownMenuItem(value: st.id, child: Text(st.name))).toList(),
+                    onChanged: (v) => setModalState(() => selectedStudent = v),
+                  ),
+                  const SizedBox(height: 12),
+                  
+                  TextField(
+                    controller: labelCtrl,
+                    decoration: _inputDeco('Motif de la bourse', Icons.label, context),
+                  ),
+                  const SizedBox(height: 12),
+                  
+                  TextField(
+                    controller: discountCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: _inputDeco('Réduction (%)', Icons.percent, context),
+                  ),
+                  
+                  const SizedBox(height: 24),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          child: const Text('Annuler'),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: isLoading ? null : () {
+                            if (selectedStudent == null || labelCtrl.text.isEmpty) return;
+                            setModalState(() => isLoading = true);
+                            final discount = int.tryParse(discountCtrl.text) ?? 0;
+                            context.read<AppState>().grantScholarship(selectedStudent!, labelCtrl.text, discount);
+                            Navigator.pop(ctx);
+                            toast(context, 'Bourse accordée avec succès.');
+                          },
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          child: isLoading
+                              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                              : const Text('Accorder'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ═════════════════════════════════════════════════════════════════
+  // MODAL : NOUVELLE TRANCHE (FACTURE)
+  // ═════════════════════════════════════════════════════════════════
+  void _showCreateInvoiceModal() {
+    final s = context.read<AppState>();
+    if (s.students.isEmpty) {
+      toast(context, 'Aucun étudiant disponible.');
+      return;
+    }
+
+    String? selectedStudent;
+    final feeCtrl = TextEditingController(text: 'Scolarité 2026-2027');
+    final labelCtrl = TextEditingController(text: 'Tranche 2');
+    final amountCtrl = TextEditingController(text: '150');
+    final daysCtrl = TextEditingController(text: '30');
+    bool isLoading = false;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setModalState) => Dialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 500),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(color: AppColors.primary.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
+                        child: const Icon(Icons.receipt_long, color: AppColors.primary),
+                      ),
+                      const SizedBox(width: 12),
+                      const Text('Nouvelle tranche', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                      const Spacer(),
+                      IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close)),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  
+                  DropdownButtonFormField<String>(
+                    value: selectedStudent,
+                    decoration: _inputDeco('Étudiant', Icons.person, context),
+                    items: s.students.map((st) => DropdownMenuItem(value: st.id, child: Text(st.name))).toList(),
+                    onChanged: (v) => setModalState(() => selectedStudent = v),
+                  ),
+                  const SizedBox(height: 12),
+                  
+                  TextField(
+                    controller: feeCtrl,
+                    decoration: _inputDeco('Frais (ex: Scolarité)', Icons.category, context),
+                  ),
+                  const SizedBox(height: 12),
+                  
+                  TextField(
+                    controller: labelCtrl,
+                    decoration: _inputDeco('Libellé (ex: Tranche 2)', Icons.description, context),
+                  ),
+                  const SizedBox(height: 12),
+                  
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: amountCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: _inputDeco('Montant (USD)', Icons.attach_money, context),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextField(
+                          controller: daysCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: _inputDeco('Échéance (jours)', Icons.timer, context),
+                        ),
+                      ),
+                    ],
+                  ),
+                  
+                  const SizedBox(height: 24),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          child: const Text('Annuler'),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: isLoading ? null : () {
+                            if (selectedStudent == null || labelCtrl.text.isEmpty) return;
+                            setModalState(() => isLoading = true);
+                            final amount = int.tryParse(amountCtrl.text) ?? 0;
+                            final days = int.tryParse(daysCtrl.text) ?? 30;
+                            context.read<AppState>().createInvoice(selectedStudent!, '${feeCtrl.text} - ${labelCtrl.text}', amount, days);
+                            Navigator.pop(ctx);
+                            toast(context, 'Facture émise avec succès.');
+                          },
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          child: isLoading
+                              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                              : const Text('Créer la tranche'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  InputDecoration _inputDeco(String hint, IconData icon, BuildContext context) => InputDecoration(
+    hintText: hint,
+    prefixIcon: Icon(icon, size: 20, color: Neumo.of(context).textMuted),
+    filled: true,
+    fillColor: Neumo.of(context).surface,
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+    contentPadding: const EdgeInsets.symmetric(vertical: 14),
+  );
+
+  // ═════════════════════════════════════════════════════════════════
+  // BUILD PRINCIPAL
+  // ═════════════════════════════════════════════════════════════════
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        onPressed: () async {
-          final r = await askForm(context, 'Nouvelle tranche', [
-            const Fld('fee', 'Frais (ex. Scolarité 2026-2027)'),
-            const Fld('label', 'Libellé (ex. Tranche 2)'),
-            const Fld('amount', 'Montant', number: true),
-            const Fld('days', 'Échéance (jours)', number: true),
-          ], ok: 'Créer');
-          if (r == null) return;
-          final amount = int.tryParse(r['amount']!);
-          if (amount == null || amount <= 0 || r['label']!.isEmpty) {
-            if (context.mounted)
-              toast(context, 'Libellé et montant valides requis.');
-            return;
-          }
-          s.createInvoice(r['student']!, r['label']!, amount, int.tryParse(r['days']!) ?? 30);
-          if (context.mounted)
-            toast(context, 'Facture émise, l\'étudiant est notifié.');
-        },
-        icon: const Icon(Icons.add),
-        label: const Text('Tranche'),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    
+    final totalCollected = s.totalCollected;
+    final totalPending = s.totalPending;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(32),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // En-tête avec boutons
           Row(
             children: [
-              StatTile(Icons.check_circle_rounded, 'Encaissé', fmtMoney(s.totalCollected),
-                  color: AppColors.accent),
-              StatTile(Icons.pending_actions_rounded, 'En attente', fmtMoney(s.totalPending),
-                  color: AppColors.warn),
+              const Text(
+                'Gestion financière',
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: AppColors.text),
+              ),
+              const Spacer(),
+              OutlinedButton.icon(
+                onPressed: _showGrantScholarshipModal,
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  side: BorderSide(color: AppColors.border),
+                ),
+                icon: const Icon(Icons.card_giftcard, size: 18),
+                label: const Text('Accorder une bourse'),
+              ),
+              const SizedBox(width: 12),
+              FilledButton.icon(
+                onPressed: _showCreateInvoiceModal,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                icon: const Icon(Icons.add_circle, size: 18),
+                label: const Text('Nouvelle tranche'),
+              ),
             ],
           ),
-          const SizedBox(height: 12),
-          AppFormButton(
-            text: 'Accorder une bourse',
-            icon: Icons.card_giftcard_rounded,
-            color: AppColors.accent,
-            onPressed: () async {
-              final r = await askForm(context, 'Bourse', [
-                Fld('student', 'Étudiant', options: {for (final u in s.students) u.id: u.name}),
-                const Fld('label', 'Libellé'),
-                const Fld('discount', 'Réduction %', number: true),
-              ], ok: 'Accorder');
-              if (r == null) return;
-              final d = int.tryParse(r['discount']!);
-              if (d == null || r['label']!.isEmpty) {
-                toast(context, 'Données invalides');
-                return;
-              }
-              s.grantScholarship(r['student']!, r['label']!, d);
-              toast(context, 'Bourse accordée');
-            },
+          const SizedBox(height: 32),
+
+          // KPIs Financiers
+          Row(
+            children: [
+              _KpiFinance(
+                title: 'Total Encaissé',
+                value: fmtMoney(totalCollected),
+                icon: Icons.check_circle,
+                color: AppColors.accent,
+              ),
+              const SizedBox(width: 16),
+              _KpiFinance(
+                title: 'En attente de paiement',
+                value: fmtMoney(totalPending),
+                icon: Icons.pending_actions,
+                color: AppColors.warn,
+              ),
+              const SizedBox(width: 16),
+              _KpiFinance(
+                title: 'Bourses accordées',
+                value: '${s.scholarships.length}',
+                icon: Icons.card_giftcard,
+                color: AppColors.primary,
+              ),
+            ],
+          ),
+          const SizedBox(height: 40),
+
+          // Section Bourses
+          const Text('Bourses accordées', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 16),
+          _ScholarshipsTable(scholarships: s.scholarships, students: s.students),
+          
+          const SizedBox(height: 40),
+
+          // Section Factures
+          Row(
+            children: [
+              const Text('Factures et transactions', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              const Spacer(),
+              Text('${s.invoices.length} facture(s)', style: TextStyle(color: Neumo.of(context).textMuted, fontSize: 13)),
+            ],
           ),
           const SizedBox(height: 16),
-          const SectionTitle('Bourses accordées'),
-          if (s.scholarships.isEmpty)
-            AppCard(child: Text('Aucune bourse', style: TextStyle(color: Neumo.of(context).textMuted)))
+          _InvoicesTable(
+            invoices: s.invoices, 
+            students: s.students,
+            onMarkPaid: _showMarkPaidModal,
+            onDelete: _showDeleteConfirmation,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ═════════════════════════════════════════════════════════════════
+// KPI CARTE
+// ═════════════════════════════════════════════════════════════════
+class _KpiFinance extends StatelessWidget {
+  final String title, value;
+  final IconData icon;
+  final Color color;
+
+  const _KpiFinance({required this.title, required this.value, required this.icon, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Neumo.of(context).surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, size: 18, color: color),
+                const SizedBox(width: 8),
+                Text(title, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Neumo.of(context).textMuted)),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Text(value, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ═════════════════════════════════════════════════════════════════
+// TABLEAU DES BOURSES
+// ═════════════════════════════════════════════════════════════════
+class _ScholarshipsTable extends StatelessWidget {
+  final List<Scholarship> scholarships;
+  final List<AppUser> students;
+  const _ScholarshipsTable({required this.scholarships, required this.students});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Neumo.of(context).surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          Container(
+            color: AppColors.primary.withOpacity(0.08),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            child: const Row(
+              children: [
+                Expanded(flex: 3, child: _Th('ÉTUDIANT')),
+                Expanded(flex: 3, child: _Th('MOTIF')),
+                Expanded(flex: 2, child: _Th('RÉDUCTION')),
+                Expanded(flex: 2, child: _Th('DATE')),
+              ],
+            ),
+          ),
+          if (scholarships.isEmpty)
+            const Padding(padding: EdgeInsets.all(40), child: Center(child: Text('Aucune bourse accordée')))
           else
-            for (final sc in s.scholarships)
-              AppCardElevated(
-                child: Row(children: [
-                  IconBadge(Icons.card_giftcard_rounded, color: AppColors.accent),
-                  const SizedBox(width: 12),
-                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(s.userById(sc.studentId)?.name ?? '', style: const TextStyle(fontWeight: FontWeight.w700)),
-                    Text('${sc.label} (-${sc.discount}%)', style:  TextStyle(fontSize: 12, color: Neumo.of(context).textMuted)),
-                  ])),
-                ]),
-              ),
-          const SizedBox(height: 16),
-          const SectionTitle('Factures et transactions'),
-          for (final i in (s.invoices.toList()
-                ..sort((a, b) => a.paid == b.paid
-                    ? a.due.compareTo(b.due)
-                    : (a.paid ? 1 : -1))))
-            AppCardElevated(
-              margin: const EdgeInsets.only(bottom: 10),
-              child: Row(
-                children: [
-                  IconBadge(
-                    i.paid ? Icons.receipt_long : Icons.hourglass_bottom,
-                    color: i.paid ? AppColors.accent : AppColors.warn,
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: scholarships.length,
+              separatorBuilder: (_, __) => Divider(height: 1, color: AppColors.border),
+              itemBuilder: (context, index) {
+                final b = scholarships[index];
+                final studentName = students.where((s) => s.id == b.studentId).firstOrNull?.name ?? b.studentId;
+                
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                  child: Row(
+                    children: [
+                      Expanded(flex: 3, child: Text(studentName, style: const TextStyle(fontWeight: FontWeight.w600))),
+                      Expanded(flex: 3, child: Text(b.label, style: TextStyle(color: Neumo.of(context).textMuted))),
+                      Expanded(
+                        flex: 2,
+                        child: Text('-${b.discount}%', style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.accent)),
+                      ),
+                      Expanded(
+                        flex: 2, 
+                        child: Text(
+                          '${b.grantedOn.day}/${b.grantedOn.month}/${b.grantedOn.year}', 
+                          style: TextStyle(color: Neumo.of(context).textMuted, fontSize: 13)
+                        )
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          s.userById(i.studentId)?.name ?? '',
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        Text(
-                          '${i.label} • ${fmtMoney(i.amount)} • Solde effectif ${fmtMoney(s.effectiveDue(i.studentId))}',
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                        Text(
-                          i.paid
-                              ? '${i.receipt} • ${i.method} • ${fmtDate(i.paidOn!)}'
-                              : 'Échéance ${fmtDate(i.due)}',
-                          style:  TextStyle(color: Neumo.of(context).textMuted, fontSize: 11),
-                        ),
-                      ],
-                    ),
-                  ),
-                  StatusChip(i.paid ? 'Payé' : 'Impayé',
-                      i.paid ? AppColors.accent : AppColors.warn),
-                ],
-              ),
+                );
+              },
             ),
         ],
       ),
     );
   }
+}
+
+// ═════════════════════════════════════════════════════════════════
+// TABLEAU DES FACTURES (AVEC MENU D'ACTIONS)
+// ═════════════════════════════════════════════════════════════════
+class _InvoicesTable extends StatelessWidget {
+  final List<Invoice> invoices;
+  final List<AppUser> students;
+  final Function(Invoice) onMarkPaid;
+  final Function(Invoice) onDelete;
+
+  const _InvoicesTable({
+    required this.invoices, 
+    required this.students,
+    required this.onMarkPaid,
+    required this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Neumo.of(context).surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          Container(
+            color: AppColors.primary.withOpacity(0.08),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            child: const Row(
+              children: [
+                Expanded(flex: 3, child: _Th('ÉTUDIANT')),
+                Expanded(flex: 3, child: _Th('LIBELLÉ')),
+                Expanded(flex: 2, child: _Th('MONTANT')),
+                Expanded(flex: 2, child: _Th('ÉCHÉANCE')),
+                Expanded(flex: 2, child: _Th('STATUT')),
+                SizedBox(width: 60, child: _Th('ACTIONS')),
+              ],
+            ),
+          ),
+          if (invoices.isEmpty)
+            const Padding(padding: EdgeInsets.all(40), child: Center(child: Text('Aucune facture')))
+          else
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: invoices.length,
+              separatorBuilder: (_, __) => Divider(height: 1, color: AppColors.border),
+              itemBuilder: (context, index) {
+                final inv = invoices[index];
+                final studentName = students.where((s) => s.id == inv.studentId).firstOrNull?.name ?? inv.studentId;
+                
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                  child: Row(
+                    children: [
+                      Expanded(flex: 3, child: Text(studentName, style: const TextStyle(fontWeight: FontWeight.w600))),
+                      Expanded(flex: 3, child: Text(inv.label, style: TextStyle(color: Neumo.of(context).textMuted))),
+                      Expanded(flex: 2, child: Text(fmtMoney(inv.amount), style: const TextStyle(fontWeight: FontWeight.w700))),
+                      Expanded(
+                        flex: 2, 
+                        child: Text(fmtDate(inv.due), style: TextStyle(color: Neumo.of(context).textMuted, fontSize: 13))
+                      ),
+                      Expanded(
+                        flex: 2,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: inv.paid ? AppColors.accent.withOpacity(0.1) : AppColors.warn.withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              inv.paid ? 'Payé' : 'En attente',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: inv.paid ? AppColors.accent : AppColors.warn,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      // 👇 MENU D'ACTIONS
+                      SizedBox(
+                        width: 60,
+                        child: PopupMenuButton<String>(
+                          icon: const Icon(Icons.more_vert, color: AppColors.text),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          onSelected: (value) {
+                            if (value == 'pay') onMarkPaid(inv);
+                            if (value == 'delete') onDelete(inv);
+                            if (value == 'reset') {
+                              s.resetInvoice(inv);
+                              toast(context, 'Paiement annulé.');
+                            }
+                          },
+                          itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+                            if (!inv.paid)
+                              const PopupMenuItem<String>(
+                                value: 'pay',
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.check_circle_outline, size: 18, color: AppColors.accent),
+                                    SizedBox(width: 8),
+                                    Text('Valider le paiement'),
+                                  ],
+                                ),
+                              ),
+                            if (inv.paid)
+                              const PopupMenuItem<String>(
+                                value: 'reset',
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.undo, size: 18, color: AppColors.warn),
+                                    SizedBox(width: 8),
+                                    Text('Annuler le paiement'),
+                                  ],
+                                ),
+                              ),
+                            const PopupMenuDivider(),
+                            const PopupMenuItem<String>(
+                              value: 'delete',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.delete_outline, size: 18, color: Colors.red),
+                                  SizedBox(width: 8),
+                                  Text('Supprimer', style: TextStyle(color: Colors.red)),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+// En-tête de colonne
+class _Th extends StatelessWidget {
+  final String t;
+  const _Th(this.t);
+  @override
+  Widget build(BuildContext context) => Text(
+        t,
+        style: TextStyle(fontSize: 11, letterSpacing: 1, fontWeight: FontWeight.w700, color: Neumo.of(context).textMuted),
+      );
 }
