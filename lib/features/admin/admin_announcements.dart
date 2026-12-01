@@ -13,121 +13,281 @@ class AdminAnnouncements extends StatefulWidget {
 }
 
 class _AdminAnnouncementsState extends State<AdminAnnouncements> {
-  final _title = TextEditingController();
-  final _body = TextEditingController();
-  Role? _target;
+  
+  // ═════════════════════════════════════════════════════════════════
+  // MODAL : NOUVELLE ANNONCE
+  // ═════════════════════════════════════════════════════════════════
+  void _showCreateAnnouncementModal() {
+    final titleCtrl = TextEditingController();
+    final bodyCtrl = TextEditingController();
+    Role? targetRole; // null = Tout le monde
+    bool isLoading = false;
+    String? error;
 
-  @override
-  void dispose() {
-    _title.dispose();
-    _body.dispose();
-    super.dispose();
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setModalState) => Dialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 500),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(color: AppColors.primary.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
+                        child: const Icon(Icons.campaign, color: AppColors.primary),
+                      ),
+                      const SizedBox(width: 12),
+                      const Text('Nouvelle annonce', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                      const Spacer(),
+                      IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close)),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
+                  
+                  // Titre
+                  TextField(
+                    controller: titleCtrl,
+                    decoration: _inputDeco('Titre de l\'annonce', Icons.title, context),
+                  ),
+                  const SizedBox(height: 12),
+                  
+                  // Message
+                  TextField(
+                    controller: bodyCtrl,
+                    maxLines: 5,
+                    decoration: _inputDeco('Contenu du message...', Icons.description, context),
+                  ),
+                  const SizedBox(height: 12),
+                  
+                  // Cible (Dropdown)
+                  DropdownButtonFormField<Role?>(
+                    value: targetRole,
+                    decoration: _inputDeco('Cible de l\'annonce', Icons.group, context),
+                    items: [
+                      const DropdownMenuItem<Role?>(value: null, child: Text('Tout le monde')),
+                      ...Role.values.map((r) => DropdownMenuItem<Role?>(value: r, child: Text('Uniquement les ${r.label}s'))),
+                    ],
+                    onChanged: (v) => setModalState(() => targetRole = v),
+                  ),
+                  
+                  if (error != null) ...[
+                    const SizedBox(height: 12),
+                    Text(error!, style: const TextStyle(color: Colors.red, fontSize: 13)),
+                  ],
+                  
+                  const SizedBox(height: 24),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          child: const Text('Annuler'),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: isLoading ? null : () {
+                            if (titleCtrl.text.trim().isEmpty || bodyCtrl.text.trim().isEmpty) {
+                              setModalState(() => error = 'Titre et message sont obligatoires.');
+                              return;
+                            }
+                            setModalState(() { isLoading = true; error = null; });
+                            
+                            // Appel de ta méthode announce
+                            context.read<AppState>().announce(
+                              titleCtrl.text.trim(),
+                              bodyCtrl.text.trim(),
+                              targetRole,
+                            );
+                            
+                            Navigator.pop(ctx);
+                            toast(context, 'Annonce publiée avec succès.');
+                          },
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          child: isLoading
+                              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                              : const Text('Publier'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
+  InputDecoration _inputDeco(String hint, IconData icon, BuildContext context) => InputDecoration(
+    hintText: hint,
+    prefixIcon: Icon(icon, size: 20, color: Neumo.of(context).textMuted),
+    filled: true,
+    fillColor: Neumo.of(context).surface,
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+    contentPadding: const EdgeInsets.symmetric(vertical: 14),
+  );
+
+  // ═════════════════════════════════════════════════════════════════
+  // BUILD PRINCIPAL
+  // ═════════════════════════════════════════════════════════════════
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    final history = s.notifs.where((n) => n.type == 'annonce').toList()
+    
+    // On filtre uniquement les notifications de type 'annonce'
+    // et on les trie de la plus récente à la plus ancienne
+    final announcements = s.notifs
+        .where((n) => n.type == 'annonce')
+        .toList()
       ..sort((a, b) => b.date.compareTo(a.date));
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      appBar: AppBar(
-        elevation: 0,
-        backgroundColor: Colors.transparent,
-        title: const Text('Annonces'),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(32),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AppCardElevated(
+          // En-tête
+          Row(
+            children: [
+              const Text(
+                'Annonces et Communications',
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: AppColors.text),
+              ),
+              const Spacer(),
+              FilledButton.icon(
+                onPressed: _showCreateAnnouncementModal,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                icon: const Icon(Icons.add_circle, size: 18),
+                label: const Text('Nouvelle annonce'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 32),
+
+          // Tableau des annonces
+          Container(
+            decoration: BoxDecoration(
+              color: Neumo.of(context).surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.border),
+            ),
+            clipBehavior: Clip.antiAlias,
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Nouvelle annonce',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                // En-tête
+                Container(
+                  color: AppColors.primary.withOpacity(0.08),
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                  child: const Row(
+                    children: [
+                      Expanded(flex: 3, child: _Th('TITRE')),
+                      Expanded(flex: 5, child: _Th('MESSAGE')),
+                      Expanded(flex: 2, child: _Th('CIBLE')),
+                      Expanded(flex: 2, child: _Th('DATE')),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 16),
-                AppTextFormField(
-                  controller: _title,
-                  label: 'Titre',
-                  icon: Icons.title,
-                  hintText: 'Titre de l\'annonce',
-                ),
-                AppTextFormField(
-                  controller: _body,
-                  label: 'Message',
-                  icon: Icons.message_rounded,
-                  maxLines: 3,
-                  hintText: 'Contenu du message...',
-                ),
-                const SizedBox(height: 8),
-                AppDropdownFormField<Role?>(
-                  value: _target,
-                  label: 'Destinataires',
-                  icon: Icons.group_rounded,
-                  items: const [
-                    DropdownMenuEntry(value: null, label: 'Tout le monde', leadingIcon: Icon(Icons.public_rounded)),
-                    DropdownMenuEntry(value: Role.student, label: 'Étudiants', leadingIcon: Icon(Icons.person_rounded)),
-                    DropdownMenuEntry(value: Role.teacher, label: 'Enseignants', leadingIcon: Icon(Icons.school_rounded)),
-                  ],
-                  onChanged: (v) => setState(() => _target = v),
-                ),
-                const SizedBox(height: 20),
-                AppFormButton(
-                  onPressed: () {
-                    if (_title.text.trim().isEmpty || _body.text.trim().isEmpty) {
-                      toast(context, 'Titre et message requis.');
-                      return;
-                    }
-                    s.announce(_title.text.trim(), _body.text.trim(), _target);
-                    _title.clear();
-                    _body.clear();
-                    toast(context, 'Annonce diffusée.');
-                  },
-                  text: 'Diffuser',
-                  icon: Icons.send_rounded,
-                ),
+                // Corps
+                if (announcements.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(40),
+                    child: Center(child: Text('Aucune annonce publiée')),
+                  )
+                else
+                  ListView.separated(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: announcements.length,
+                    separatorBuilder: (_, __) => Divider(height: 1, color: AppColors.border),
+                    itemBuilder: (context, index) {
+                      final a = announcements[index];
+                      
+                      // Déterminer la cible
+                      String targetLabel = 'Tout le monde';
+                      if (a.role != null) {
+                        targetLabel = 'Les ${a.role!.label}s';
+                      } else if (a.classId != null) {
+                        targetLabel = 'Classe spécifique';
+                      }
+
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              flex: 3, 
+                              child: Row(
+                                children: [
+                                  Icon(Icons.campaign, size: 18, color: AppColors.primary),
+                                  const SizedBox(width: 8),
+                                  Expanded(child: Text(a.title, style: const TextStyle(fontWeight: FontWeight.w600))),
+                                ],
+                              )
+                            ),
+                            Expanded(
+                              flex: 5, 
+                              child: Text(
+                                a.body, 
+                                maxLines: 2, 
+                                overflow: TextOverflow.ellipsis, 
+                                style: TextStyle(color: Neumo.of(context).textMuted, fontSize: 13)
+                              )
+                            ),
+                            Expanded(
+                              flex: 2, 
+                              child: Text(targetLabel, style: const TextStyle(fontSize: 13))
+                            ),
+                            Expanded(
+                              flex: 2, 
+                              child: Text(
+                                '${a.date.day}/${a.date.month}/${a.date.year}',
+                                style: TextStyle(color: Neumo.of(context).textMuted, fontSize: 13),
+                              )
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
               ],
             ),
           ),
-          const SizedBox(height: 16),
-          const SectionTitle('Historique'),
-          if (history.isEmpty)
-            const EmptyState(Icons.history_rounded, 'Aucune annonce diffusée.')
-          else
-            for (final n in history)
-              AppCardElevated(
-                margin: const EdgeInsets.only(bottom: 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      n.title,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(n.body, style: TextStyle(color: Neumo.of(context).textMuted)),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.schedule_rounded,
-                          size: 12,
-                          color: Neumo.of(context).textMuted,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          '${fmtDate(n.date)} • ${n.role?.label ?? 'Tous'}',
-                          style:  TextStyle(fontSize: 11, color: Neumo.of(context).textMuted),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
         ],
       ),
     );
   }
+}
+
+// En-tête de colonne
+class _Th extends StatelessWidget {
+  final String t;
+  const _Th(this.t);
+  @override
+  Widget build(BuildContext context) => Text(
+        t,
+        style: TextStyle(fontSize: 11, letterSpacing: 1, fontWeight: FontWeight.w700, color: Neumo.of(context).textMuted),
+      );
 }

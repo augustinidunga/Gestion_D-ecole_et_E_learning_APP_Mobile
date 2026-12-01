@@ -29,14 +29,12 @@ class AppState extends ChangeNotifier {
     return _downloadsManager!;
   }
 
-  final classes = <SchoolClass>[
+    final classes = <SchoolClass>[
     const SchoolClass('c1', 'L3 Génie Logiciel'),
     const SchoolClass('c2', 'L1'),
-    const SchoolClass('c2', 'L3 Réseaux'),
-    const SchoolClass('c2', 'L3 Réseaux'),
-    const SchoolClass('c2', 'L3 Réseaux'),
-    const SchoolClass('c2', 'L3 Réseaux'),
-    const SchoolClass('c2', 'L3 Réseaux'),
+    const SchoolClass('c3', 'L3 Réseaux'),
+    const SchoolClass('c4', 'L2 Génie Logiciel'),
+    const SchoolClass('c5', 'M1 Data Science'),
   ];
 
   final users = <AppUser>[
@@ -303,7 +301,7 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  AppUser _userFromApi(Map<String, dynamic> j) => AppUser(
+    AppUser _userFromApi(Map<String, dynamic> j) => AppUser(
         id: '${j['id']}',
         name: (j['full_name'] as String?)?.trim().isNotEmpty == true
             ? j['full_name'] as String
@@ -315,8 +313,11 @@ class AppState extends ChangeNotifier {
           'teacher' => Role.teacher,
           _ => Role.student,
         },
+        // 👇 AJOUTS ICI
+        classId: j['class_name'] as String?, // Récupère le nom de la classe
+        title: j['title'] as String?,       // Récupère le titre (Dr, Pr, etc.)
+        active: j['is_active'] as bool? ?? true, // Récupère le statut actif
       );
-
   void logout() {
     unawaited(ApiClient.instance.logout());
     user = null;
@@ -346,9 +347,9 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     return true;
   }
-
   Future<String?> createAccount(
-      String name, String email, String pwd, Role role, String? classId) async {
+      String name, String email, String pwd, Role role, 
+      {String? classId, String? academicYear, String? title}) async {
     final parts = name.trim().split(RegExp(r'\s+'));
     final mail = email.trim().toLowerCase();
     try {
@@ -359,8 +360,101 @@ class AppState extends ChangeNotifier {
         'last_name': parts.length > 1 ? parts.sublist(1).join(' ') : '',
         'password': pwd,
         'role': role.name,
+        // Envoi conditionnel selon le rôle
+        if (role == Role.student) ...{
+          'class_name': classId ?? '', // On envoie le nom ou l'ID de la classe
+          'academic_year': academicYear ?? '',
+        },
+        if (role == Role.teacher || role == Role.admin) ...{
+          'title': title ?? '',
+        },
       });
       await loadUsers();
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    }
+  }
+
+  Future<String?> updateCourseClass(String courseId, String newClassId) async {
+    try {
+      // Appel API pour mettre à jour le cours (PATCH)
+      await ApiClient.instance.patch('/academic/courses/$courseId/', {
+        'class': int.tryParse(newClassId),
+      });
+      await loadCourses(); // Recharge la liste depuis le backend
+      return null;
+    } on ApiException catch (e) {
+      return e.message;
+    }
+  }
+
+  Future<String?> enrollClassToCourse(String courseId, String classId) async {
+  try {
+    final studentsToEnroll = users
+        .where((u) => u.role == Role.student && u.classId == classId)
+        .toList();
+    
+    if (studentsToEnroll.isEmpty) {
+      return 'Aucun étudiant dans cette classe.';
+    }
+
+    final intCourseId = int.tryParse(courseId);
+    if (intCourseId == null) {
+      return 'ID du cours invalide: $courseId';
+    }
+
+    int successCount = 0;
+    int alreadyEnrolledCount = 0;
+
+    for (final student in studentsToEnroll) {
+      final intStudentId = int.tryParse(student.id);
+      if (intStudentId == null) {
+        debugPrint('⚠️ ID étudiant invalide: ${student.id}');
+        continue;
+      }
+      
+      try {
+        await ApiClient.instance.post('/academic/enrollments/', {
+          'student': intStudentId,
+          'course': intCourseId,
+        });
+        successCount++;
+        debugPrint('✅ Inscrit: ${student.name}');
+      } on ApiException catch (e) {
+        // 👇 On ignore le cas "déjà inscrit" (ce n'est pas une vraie erreur)
+        if (e.message.toLowerCase().contains('déjà inscrit') ||
+            e.message.toLowerCase().contains('already enrolled')) {
+          alreadyEnrolledCount++;
+          debugPrint('⏭️ Déjà inscrit: ${student.name}');
+        } else {
+          // Toute autre erreur est vraiment problématique
+          debugPrint('❌ Erreur ${student.name}: ${e.message}');
+        }
+      }
+    }
+    
+    await loadCourses();
+    
+    // 👇 Message récapitulatif clair pour l'utilisateur
+    if (successCount > 0 && alreadyEnrolledCount > 0) {
+      return null; // Succès partiel : on affiche juste "Classe inscrite"
+    } else if (successCount == 0 && alreadyEnrolledCount > 0) {
+      return 'Tous les étudiants étaient déjà inscrits à ce cours.';
+    } else if (successCount == 0) {
+      return 'Aucune inscription n\'a pu être effectuée.';
+    }
+    return null;
+  } on ApiException catch (e) {
+    return e.message;
+  }
+}
+  Future<String?> updateStudentClass(String studentId, String classId) async {
+    try {
+      await ApiClient.instance.patch('/users/$studentId/', {
+        'class_name': classId,
+      });
+      await loadUsers(); // Recharge la liste
       return null;
     } on ApiException catch (e) {
       return e.message;
@@ -385,15 +479,43 @@ class AppState extends ChangeNotifier {
   Course? courseById(String id) => courses.where((c) => c.id == id).firstOrNull;
   List<Course> get myCourses => courses;
 
-  Course _courseFromApi(Map<String, dynamic> j) => Course(
-        id: '${j['id']}',
-        title: j['title'] as String? ?? '',
-        subject: j['code'] as String? ?? '',
-        teacherId: '${j['teacher']}',
-        classId:
-            (j['class'] ?? j['class_id'] ?? j['classroom'] ?? '').toString(),
-        description: j['description'] as String? ?? '',
-      );
+    Course _courseFromApi(Map<String, dynamic> j) {
+  final apiClassId = j['class_id']?.toString() ?? '';
+  final apiClassName = j['class_name']?.toString() ?? '';
+  
+  String finalClassId = apiClassId; // Par défaut, on garde l'ID de l'API
+  
+  // On cherche une classe locale qui correspond au NOM renvoyé par l'API
+  if (apiClassName.isNotEmpty) {
+    final matchingClass = classes
+        .where((c) => 
+            c.name.toLowerCase().trim() == apiClassName.toLowerCase().trim())
+        .firstOrNull;
+    
+    if (matchingClass != null) {
+      finalClassId = matchingClass.id; // ✅ On utilise l'ID local (ex: 'c1')
+    }
+    // ⚠️ Si aucune classe locale ne correspond, on garde apiClassId tel quel
+    // (plutôt que d'utiliser le nom, ce qui casserait le filtre)
+  } else if (apiClassId.isNotEmpty) {
+    // Fallback : si pas de nom, on cherche par ID
+    final matchingClass = classes
+        .where((c) => c.id == apiClassId)
+        .firstOrNull;
+    if (matchingClass != null) {
+      finalClassId = matchingClass.id;
+    }
+  }
+
+  return Course(
+    id: '${j['id']}',
+    title: j['title'] as String? ?? '',
+    subject: j['code'] as String? ?? '',
+    teacherId: '${j['teacher']}',
+    classId: finalClassId, // ✅ Contient maintenant 'c1' au lieu du nom
+    description: j['description'] as String? ?? '',
+  );
+}
 
   Future<void> loadCourses() async {
     final path = user?.role == Role.admin
@@ -703,6 +825,11 @@ class AppState extends ChangeNotifier {
     inv.paidOn = null;
     inv.receipt = null;
     inv.method = null;
+    notifyListeners();
+  }
+
+    void deleteInvoice(Invoice inv) {
+    invoices.remove(inv);
     notifyListeners();
   }
 
@@ -1214,7 +1341,21 @@ Merci pour votre confiance.
           scholarships.where((s) => s.studentId == studentId).toList(),
     };
   }
-
+  // ───────────────────────── Admin Dashboard Stats ─────────────────────
+  Map<String, dynamic> adminStats() {
+    final pendingSubmissions = submissions.where((s) => s.grade == null).length;
+    final gradedSubmissions = submissions.where((s) => s.grade != null).length;
+    return {
+      'totalUsers': users.length,
+      'admins': users.where((u) => u.role == Role.admin).length,
+      'students': students.length,
+      'teachers': teachers.length,
+      'courses': courses.length,
+      'quizzes': quizzes.length,
+      'submissions': pendingSubmissions,
+      'grades': grades.length + gradedSubmissions,
+    };
+  }
   Map<String, int> teacherStats(String teacherId) {
     final myCourseIds =
         courses.where((c) => c.teacherId == teacherId).map((c) => c.id).toSet();

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 class ApiException implements Exception {
@@ -37,6 +38,7 @@ class ApiClient {
   Future<dynamic> patch(String path, Map<String, dynamic> body) =>
       _send('PATCH', path, body);
   Future<dynamic> delete(String path) => _send('DELETE', path);
+  
   Future<dynamic> _send(String method, String path,
       [Map<String, dynamic>? body, bool retry = true]) async {
     http.Response res;
@@ -58,24 +60,33 @@ class ApiClient {
 
     final data =
         res.body.isEmpty ? null : jsonDecode(utf8.decode(res.bodyBytes));
+
+    // ✅ AJOUT : Logs pour voir l'erreur exacte renvoyée par Django
+    if (res.statusCode >= 400 && kDebugMode) {
+      debugPrint('🚨 ERREUR API ${res.statusCode} sur $path');
+      debugPrint('📥 Envoyé: ${body != null ? jsonEncode(body) : "aucun body"}');
+      debugPrint('📤 Reçu: ${res.body}');
+    }
+
     if (res.statusCode >= 200 && res.statusCode < 300) return data;
     throw ApiException(_errorMessage(data), res.statusCode);
   }
-  
 
   String _errorMessage(dynamic data) {
     if (data is List && data.isNotEmpty) return data.first.toString();
     if (data is Map) {
       if (data['detail'] != null) return data['detail'].toString();
       if (data.isNotEmpty) {
-        final v = data.values.first;
-        return (v is List && v.isNotEmpty ? v.first : v).toString();
+        // ✅ AMÉLIORATION : Affiche le message exact du premier champ en erreur
+        final firstErrorKey = data.keys.first;
+        final v = data[firstErrorKey];
+        final errorMsg = (v is List && v.isNotEmpty ? v.first : v).toString();
+        return '$firstErrorKey: $errorMsg'; // Ex: "student: Cet utilisateur n'est pas un étudiant."
       }
     }
     return 'Erreur serveur.';
   }
 
-  
   Future<bool> _refreshAccess() async {
     try {
       final res = await http
@@ -98,10 +109,10 @@ class ApiClient {
 
   // ───────────── Auth-Service ─────────────
   Future<Map<String, dynamic>> login(String email, String password) async {
-  final data = await _send('POST', '/auth/login/', {
-  'username': email.trim().toLowerCase(),
-  'password': password,
-}) as Map<String, dynamic>;
+    final data = await _send('POST', '/auth/login/', {
+      'username': email.trim().toLowerCase(),
+      'password': password,
+    }) as Map<String, dynamic>;
     _access = data['access'] as String;
     _refresh = data['refresh'] as String;
     return data['user'] as Map<String, dynamic>;

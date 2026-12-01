@@ -18,7 +18,9 @@ class AppUser {
   String name, email, password;
   final Role role;
   String? classId;
+  String? title; // 👈 AJOUT : Pour stocker Dr, Pr, MSc...
   bool active;
+  
   AppUser({
     required this.id,
     required this.name,
@@ -26,6 +28,7 @@ class AppUser {
     required this.password,
     required this.role,
     this.classId,
+    this.title, // 👈 AJOUT
     this.active = true,
   });
 
@@ -35,7 +38,6 @@ class AppUser {
     return (p.first[0] + (p.length > 1 ? p.last[0] : '')).toUpperCase();
   }
 }
-
 class Lesson {
   final String id, title;
   final bool isVideo;
