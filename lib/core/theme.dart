@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 class AppConfig {
   static const appName = 'Gestion Ecole & E-Learning ';
-  static const currency = 'USD';
+  static const String currency = 'Billet';
 }
 
 /// Palette « Neumorphism » : fonds doux, ombres bidirectionnelles,

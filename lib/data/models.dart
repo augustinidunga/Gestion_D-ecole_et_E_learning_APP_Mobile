@@ -20,7 +20,7 @@ class AppUser {
   String? classId;
   String? title; // 👈 AJOUT : Pour stocker Dr, Pr, MSc...
   bool active;
-  
+
   AppUser({
     required this.id,
     required this.name,
@@ -38,6 +38,7 @@ class AppUser {
     return (p.first[0] + (p.length > 1 ? p.last[0] : '')).toUpperCase();
   }
 }
+
 class Lesson {
   final String id, title;
   final bool isVideo;
@@ -49,7 +50,12 @@ class Lesson {
   final int size; // taille en octets
   final DateTime uploadedAt;
   Lesson(this.id, this.title, this.isVideo, this.info,
-      {this.url, this.localPath, this.meetingLink, this.isPhoto = false, this.size = 0, DateTime? uploadedAt})
+      {this.url,
+      this.localPath,
+      this.meetingLink,
+      this.isPhoto = false,
+      this.size = 0,
+      DateTime? uploadedAt})
       : uploadedAt = uploadedAt ?? DateTime.now();
 }
 
@@ -69,17 +75,37 @@ class Course {
 }
 
 class Question {
+  final String? id; // 👈 Ajout de l'ID (renvoyé par l'API)
   final String text;
   final List<String> options;
   final int correct;
-  const Question(this.text, this.options, this.correct);
+  final List<int>? choiceIds;
+
+  const Question({
+    this.id,
+    required this.text,
+    required this.options,
+    required this.correct,
+    this.choiceIds,
+  });
 }
 
 class Quiz {
   final String id, courseId, title;
   final DateTime due;
   final List<Question> questions;
-  const Quiz(this.id, this.courseId, this.title, this.due, this.questions);
+  final int durationMinutes; // 👈 Ajouté
+  final int maxAttempts; // 👈 Ajouté
+
+  const Quiz(
+    this.id,
+    this.courseId,
+    this.title,
+    this.due,
+    this.questions, {
+    this.durationMinutes = 30,
+    this.maxAttempts = 1,
+  });
 }
 
 class Attempt {
@@ -109,7 +135,8 @@ class GradeEntry {
   final double value;
   final DateTime date;
   final bool isQuiz;
-  const GradeEntry(this.label, this.courseTitle, this.value, this.date, this.isQuiz);
+  const GradeEntry(
+      this.label, this.courseTitle, this.value, this.date, this.isQuiz);
 }
 
 class Invoice {
@@ -127,7 +154,9 @@ class AppNotif {
   final String id, title, body, type; // cours, quiz, note, paiement, annonce
   final DateTime date;
   final Role? role;
-  final String? userId, classId, refId; // refId = id de l'entité liée (ex. quiz)
+  final String? userId,
+      classId,
+      refId; // refId = id de l'entité liée (ex. quiz)
   const AppNotif(this.id, this.title, this.body, this.type, this.date,
       {this.role, this.userId, this.classId, this.refId});
 }
@@ -137,7 +166,8 @@ class Slot {
   final int weekday; // 1 = lundi
   final String? meetingLink;
   const Slot(this.classId, this.weekday, this.start, this.end, this.subject,
-      this.room, this.teacher, {this.meetingLink});
+      this.room, this.teacher,
+      {this.meetingLink});
 }
 
 /// Message échangé entre utilisateurs (chat direct ou classe).
@@ -179,7 +209,8 @@ class RubricCriterion {
   final double weight; // pondération (somme = 1)
   final double? score; // note obtenue (sur 20)
   const RubricCriterion(this.label, this.weight, {this.score});
-  RubricCriterion copyWith({double? score}) => RubricCriterion(label, weight, score: score ?? this.score);
+  RubricCriterion copyWith({double? score}) =>
+      RubricCriterion(label, weight, score: score ?? this.score);
 }
 
 class SubmissionVersion {
@@ -188,6 +219,7 @@ class SubmissionVersion {
   final DateTime date;
   const SubmissionVersion(this.content, this.attachments, this.date);
 }
+
 class Submission {
   final String id, assignmentId, studentId;
   String content;
@@ -201,8 +233,17 @@ class Submission {
   Map<String, double> memberGrades;
   Map<String, String> memberFeedback;
   bool synced;
-  Submission(this.id, this.assignmentId, this.studentId, this.content, this.date,
-      {this.grade, this.feedback, this.attachments = const [], this.versions = const [], this.rubricScores = const [], this.contributors = const [], this.memberGrades = const {}, this.memberFeedback = const {}, this.synced = true});
+  Submission(
+      this.id, this.assignmentId, this.studentId, this.content, this.date,
+      {this.grade,
+      this.feedback,
+      this.attachments = const [],
+      this.versions = const [],
+      this.rubricScores = const [],
+      this.contributors = const [],
+      this.memberGrades = const {},
+      this.memberFeedback = const {},
+      this.synced = true});
 }
 
 /// Enregistrement de présence.
@@ -211,7 +252,8 @@ class AttendanceRecord {
   final DateTime date;
   bool present;
   final String? note;
-  AttendanceRecord(this.id, this.classId, this.studentId, this.date, this.present,
+  AttendanceRecord(
+      this.id, this.classId, this.studentId, this.date, this.present,
       {this.note});
 }
 
@@ -220,6 +262,6 @@ class Scholarship {
   final String id, studentId, label;
   final int discount; // pourcentage
   final DateTime grantedOn;
-  const Scholarship(this.id, this.studentId, this.label, this.discount,
-      this.grantedOn);
+  const Scholarship(
+      this.id, this.studentId, this.label, this.discount, this.grantedOn);
 }

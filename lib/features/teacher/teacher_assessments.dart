@@ -32,7 +32,11 @@ class TeacherAssessments extends StatelessWidget {
         Fld('ok', l10n.t('teacher.quiz.correctAnswer'), options: {'0': 'A', '1': 'B', '2': 'C'}),
       ], ok: i == n ? l10n.t('teacher.courses.publish') : l10n.t('quiz.next'));
       if (r == null) return;
-      qs.add(Question(r['q']!, [r['a']!, r['b']!, r['c']!], int.parse(r['ok']!)));
+     qs.add(Question(
+  text: r['q']!,
+  options: [r['a']!, r['b']!, r['c']!],
+  correct: int.parse(r['ok']!),
+));
     }
     s.createQuiz(head['course']!, head['title']!, int.tryParse(head['days']!) ?? 7, qs);
     if (context.mounted) toast(context, 'Quiz publié, les étudiants sont notifiés.');
