@@ -87,18 +87,24 @@ class _AdminAcademicState extends State<AdminAcademic> {
                         child: FilledButton(
                           onPressed: isLoading
                               ? null
-                              : () {
+                              : () async{
                                   if (textCtrl.text.trim().isEmpty) return;
                                   setModalState(() => isLoading = true);
-                                  final success = context
-                                      .read<AppState>()
-                                      .createClass(textCtrl.text);
+                                  
+                                  // 👇 1. On extrait l'instance AppState AVANT le await
+                                  final appState = context.read<AppState>();
+                                  
+                                  // 👇 2. On attend la réponse (qui est soit null, soit un message d'erreur)
+                                  final String? error = await appState.createClass(textCtrl.text);
+                                      
                                   if (!context.mounted) return;
                                   Navigator.pop(ctx);
-                                  if (success) {
+                                  
+                                  // 👇 3. On vérifie si c'est un succès (null) ou une erreur
+                                  if (error == null) {
                                     toast(context, 'Classe créée avec succès.');
                                   } else {
-                                    toast(context, 'Cette classe existe déjà.');
+                                    toast(context, error);
                                   }
                                 },
                           style: FilledButton.styleFrom(
@@ -313,7 +319,7 @@ class _AdminAcademicState extends State<AdminAcademic> {
   // ═════════════════════════════════════════════════════════════════
   // NOUVEAU MODAL : LIER UN COURS À UNE CLASSE
   // ═════════════════════════════════════════════════════════════════
-  void _showLinkCourseModal(Course course) {
+    void _showLinkCourseModal(Course course) {
     final s = context.read<AppState>();
     String? selectedClass;
     bool isLoading = false;
@@ -393,11 +399,12 @@ class _AdminAcademicState extends State<AdminAcademic> {
                               : () async {
                                   setModalState(() => isLoading = true);
 
-                                  // 👇 Appel de la nouvelle méthode
-                                  final err = await context
-                                      .read<AppState>()
-                                      .enrollClassToCourse(
-                                          course.id, selectedClass!);
+                                  // 👇 1. On extrait l'instance AVANT le await
+                                  final appState = context.read<AppState>();
+                                  
+                                  // 👇 2. On utilise l'instance
+                                  final err = await appState.enrollClassToCourse(
+                                      course.id, selectedClass!);
 
                                   if (!context.mounted) return;
                                   Navigator.pop(ctx);
@@ -433,7 +440,6 @@ class _AdminAcademicState extends State<AdminAcademic> {
       ),
     );
   }
-
   InputDecoration _inputDeco(
           String hint, IconData icon, BuildContext context) =>
       InputDecoration(
@@ -550,9 +556,7 @@ class _AdminAcademicState extends State<AdminAcademic> {
     );
   }
 
-  // ═════════════════════════════════════════════════════════════════
-  // MODAL 3 : PROGRAMMER UN CRÉNEAU (CORRIGÉ)
-  // ═════════════════════════════════════════════════════════════════
+
   // ═════════════════════════════════════════════════════════════════
   // MODAL 3 : PROGRAMMER UN CRÉNEAU
   // ═════════════════════════════════════════════════════════════════
@@ -685,16 +689,18 @@ class _AdminAcademicState extends State<AdminAcademic> {
                               ],
                             ),
                           )
-                        : DropdownButtonFormField<Course>(
-                            value: selectedCourse,
-                            isExpanded: true,
-                            decoration: _inputDeco('Cours', Icons.book, context),
-                            items: availableCourses.map((c) => DropdownMenuItem(
-                              value: c, 
-                              child: Text(c.title, overflow: TextOverflow.ellipsis)
-                            )).toList(),
-                            onChanged: (v) => setModalState(() => selectedCourse = v),
-                          ),
+                       :DropdownButtonFormField<Course>(
+                                            value: selectedCourse,
+                                            isExpanded: true,
+                                            menuMaxHeight: 250,
+                                            borderRadius: BorderRadius.circular(12),
+                                            decoration: _inputDeco('Cours', Icons.book, context),
+                                            items: availableCourses.map((c) => DropdownMenuItem(
+                                              value: c, 
+                                              child: Text(c.title, overflow: TextOverflow.ellipsis)
+                                            )).toList(),
+                                            onChanged: (v) => setModalState(() => selectedCourse = v),
+                                          ),
                       const SizedBox(height: 12),
                     ],
 
@@ -809,9 +815,16 @@ class _AdminAcademicState extends State<AdminAcademic> {
                                 s.userById(selectedCourse!.teacherId)?.name ?? 'Enseignant inconnu',
                               );
 
-                              ctx.read<AppState>().addSlot(newSlot);
-                              Navigator.pop(ctx);
-                              toast(context, 'Créneau ajouté.');
+                            final error = await context.read<AppState>().addSlot(newSlot);
+
+                                if (!context.mounted) return;
+                                Navigator.pop(ctx);
+
+                                if (error != null) {
+                                  toast(context, 'Erreur : $error');
+                                } else {
+                                  toast(context, 'Créneau ajouté avec succès.');
+                                }
                             },
                             style: FilledButton.styleFrom(
                               backgroundColor: AppColors.primary,

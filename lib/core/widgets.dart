@@ -4,7 +4,7 @@ import 'theme.dart';
 
 String fmtDate(DateTime d) =>
     '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
-String fmtMoney(num v) => '${v.toStringAsFixed(0)} ${AppConfig.currency}';
+String fmtMoney(num v) => '${v.toStringAsFixed(0)}';
 const weekdays = ['', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 
 void toast(BuildContext c, String msg) => ScaffoldMessenger.of(c)

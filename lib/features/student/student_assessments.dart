@@ -76,8 +76,7 @@ class _QuizList extends StatelessWidget {
                         children: [
                           Text(
                             q.title,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w700),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                           Text(
                             '${s.courseById(q.courseId)?.title} • avant le ${fmtDate(q.due)}',
@@ -104,7 +103,6 @@ class _Transcript extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    final l10n = AppLocalizations.of(context)!;
     final g = s.gradesOf(s.user!.id);
     final avg = s.averageOf(s.user!.id);
     return ListView(
@@ -156,12 +154,11 @@ class _Transcript extends StatelessWidget {
                       children: [
                         Text(
                           e.label,
-                          style: const TextStyle(
-                              fontWeight: FontWeight.w700),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                         Text(
                           '${e.courseTitle} • ${fmtDate(e.date)}',
-                          style:  TextStyle(
+                          style: TextStyle(
                               color: Neumo.of(context).textMuted, fontSize: 12),
                         ),
                       ],
@@ -169,7 +166,7 @@ class _Transcript extends StatelessWidget {
                   ),
                   Text(
                     '${e.value.toStringAsFixed(1)}/20',
-                    style:  TextStyle(
+                    style: TextStyle(
                         fontWeight: FontWeight.w800,
                         color: Neumo.of(context).text,
                         fontSize: 16),
@@ -190,13 +187,35 @@ class QuizScreen extends StatefulWidget {
 }
 
 class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
-  late final List<int> _answers = List.filled(widget.quiz.questions.length, -1);
+  List<Question> _questions = []; // ✅ Liste locale pour stocker les questions chargées
+  List<int> _answers = [];
   int _i = 0, _warnings = 0;
+  bool _isLoading = true;
+  bool _isSubmitting = false; // ✅ Empêche le double-clic sur "Terminer"
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _loadQuizQuestions();
+  }
+
+  // ✅ Charge les questions si le quiz vient de l'API (liste vide)
+  Future<void> _loadQuizQuestions() async {
+    final s = context.read<AppState>();
+    List<Question> qs = widget.quiz.questions;
+    
+    if (qs.isEmpty) {
+      qs = await s.loadQuestions(widget.quiz.id);
+    }
+    
+    if (mounted) {
+      setState(() {
+        _questions = qs;
+        _answers = List.filled(_questions.length, -1);
+        _isLoading = false;
+      });
+    }
   }
 
   @override
@@ -211,9 +230,16 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _finish() async {
+    setState(() => _isSubmitting = true);
     final s = context.read<AppState>();
     final l10n = AppLocalizations.of(context)!;
-    final a = s.submitQuiz(widget.quiz, _answers, _warnings);
+    
+    // ✅ On attend (await) le résultat de la requête API
+    final a = await s.submitQuiz(widget.quiz, _answers, _warnings);
+
+    if (!mounted) return;
+    setState(() => _isSubmitting = false);
+
     await showDialog(
       context: context,
       barrierDismissible: false,
@@ -223,9 +249,12 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
           l10n.t('student.quiz.title') + ' terminé',
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
-        content: Text(a.synced
-            ? l10n.t('student.quiz.score') + ' : ${a.score.toStringAsFixed(1)}/20'
-            : 'Vous êtes hors connexion. Vos réponses seront envoyées et corrigées dès le retour du réseau.'),
+        content: Text(
+          // ✅ On vérifie si 'a' n'est pas null
+          (a != null && a.synced)
+              ? '${l10n.t('student.quiz.score')} : ${a.score.toStringAsFixed(1)}/20'
+              : 'Vos réponses ont été enregistrées localement ou en attente de synchronisation.',
+        ),
         actions: [
           FilledButton(
             onPressed: () => Navigator.pop(ctx),
@@ -239,9 +268,25 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final q = widget.quiz.questions[_i];
+    if (_isLoading) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (_questions.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(title: Text(widget.quiz.title)),
+        body: const Center(
+          child: Text('Erreur : Aucune question trouvée pour ce quiz.'),
+        ),
+      );
+    }
+
+    final q = _questions[_i];
     final l10n = AppLocalizations.of(context)!;
-    final last = _i == widget.quiz.questions.length - 1;
+    final last = _i == _questions.length - 1;
+
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
@@ -262,8 +307,7 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.shield_outlined,
-                      size: 18, color: AppColors.accent),
+                  const Icon(Icons.shield_outlined, size: 18, color: AppColors.accent),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -282,12 +326,12 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Question ${_i + 1} / ${widget.quiz.questions.length}',
-                        style:  TextStyle(color: Neumo.of(context).textMuted),
+                        'Question ${_i + 1} / ${_questions.length}',
+                        style: TextStyle(color: Neumo.of(context).textMuted),
                       ),
                       const SizedBox(height: 4),
                       LinearProgressIndicator(
-                        value: (_i + 1) / widget.quiz.questions.length,
+                        value: (_i + 1) / _questions.length,
                         minHeight: 8,
                         backgroundColor: AppColors.border,
                         color: AppColors.primary,
@@ -308,12 +352,9 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
               return Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: AppCard(
-                  color: selected
-                      ? AppColors.primary.withOpacity(0.08)
-                      : Colors.white,
+                  color: selected ? AppColors.primary.withOpacity(0.08) : Colors.white,
                   onTap: () => setState(() => _answers[_i] = k),
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 14),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                   child: Row(
                     children: [
                       Container(
@@ -321,18 +362,11 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
                         height: 24,
                         decoration: BoxDecoration(
                           color: selected ? AppColors.primary : Colors.white,
-                          border: Border.all(
-                            color: AppColors.border,
-                            width: 2,
-                          ),
+                          border: Border.all(color: AppColors.border, width: 2),
                           shape: BoxShape.circle,
                         ),
                         child: selected
-                            ? const Icon(
-                                Icons.check,
-                                color: Colors.white,
-                                size: 16,
-                              )
+                            ? const Icon(Icons.check, color: Colors.white, size: 16)
                             : null,
                       ),
                       const SizedBox(width: 14),
@@ -348,7 +382,7 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
                 if (_i > 0)
                   Expanded(
                     child: AppFormButton(
-                      onPressed: () => setState(() => _i--),
+                      onPressed: _isSubmitting ? null : () => setState(() => _i--),
                       text: l10n.t('quiz.prev'),
                       expanded: true,
                       color: Neumo.of(context).surface,
@@ -358,10 +392,14 @@ class _QuizScreenState extends State<QuizScreen> with WidgetsBindingObserver {
                 if (_i > 0) const SizedBox(width: 12),
                 Expanded(
                   child: AppFormButton(
-                    onPressed: _answers[_i] < 0 ? null : (last ? _finish : () => setState(() => _i++)),
-                    text: last ? l10n.t('quiz.finish') : l10n.t('quiz.next'),
+                    onPressed: _answers[_i] < 0 || _isSubmitting 
+                        ? null 
+                        : (last ? _finish : () => setState(() => _i++)),
+                    text: _isSubmitting 
+                        ? 'Envoi...' 
+                        : (last ? l10n.t('quiz.finish') : l10n.t('quiz.next')),
                     expanded: true,
-                    icon: last ? Icons.check : Icons.chevron_right,
+                    icon: last && !_isSubmitting ? Icons.check : Icons.chevron_right,
                   ),
                 ),
               ],
