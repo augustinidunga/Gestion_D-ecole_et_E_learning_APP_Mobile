@@ -17,8 +17,17 @@ class ApiClient {
   static final ApiClient instance = ApiClient._();
 
   /// Émulateur Android : 10.0.2.2 ; autre cible : --dart-define=API_URL=...
-  static const baseUrl = String.fromEnvironment('API_URL',
-      defaultValue: 'http://10.0.2.2:8000/api/v1');
+   static String get baseUrl {
+    const envUrl = String.fromEnvironment('API_URL');
+    if (envUrl.isNotEmpty) return envUrl;
+
+    if (kDebugMode) {
+      return 'http://10.0.2.2:8000/api/v1';
+    }
+
+    return 'http://194.180.176.236:81/api/v1';
+  }
+
   static const _timeout = Duration(seconds: 15);
 
   String? _access;
