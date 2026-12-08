@@ -2,13 +2,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
-
+import 'package:file_picker/file_picker.dart';
 import 'models.dart';
 import 'local_storage.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 
+import 'package:http/http.dart' as http;
+import 'dart:convert';
 import '../core/api_client.dart';
 import '../core/theme.dart';
 import '../core/widgets.dart';
@@ -76,6 +78,7 @@ class AppState extends ChangeNotifier {
         try { await loadUsers(); } on ApiException {}
         try { await loadClasses(); } on ApiException {}
         try { await loadCourses(); } on ApiException {}
+        try { await loadQuizzes(); } on ApiException {} 
         notifyListeners();
       } catch (e) { logout(); }
     }
@@ -101,6 +104,7 @@ class AppState extends ChangeNotifier {
       try { await loadUsers(); } on ApiException {}
       try { await loadClasses(); } on ApiException {}
       try { await loadCourses(); } on ApiException {}
+      try { await loadQuizzes(); } on ApiException {}
       notifyListeners();
       pushDueReminders();
       return null;
@@ -327,7 +331,14 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<String?> createAcademicCourse(String title, String subject, String classId, String teacherId, String desc) async {
+   Future<String?> createAcademicCourse(
+    String title, 
+    String subject, 
+    String classId, 
+    String teacherId, 
+    String desc, {
+    PlatformFile? file,
+  }) async {
     if (user?.role != Role.admin) return 'Action réservée à l\'administrateur.';
     final cleanTitle = title.trim();
     final code = subject.trim().toUpperCase().replaceAll(' ', '');
@@ -336,9 +347,11 @@ class AppState extends ChangeNotifier {
     if (teacher == null) return 'Choisissez un enseignant.';
     final intClassId = int.tryParse(classId);
     if (intClassId == null) return 'ID de classe invalide ($classId).';
+    
     try {
       final years = await ApiClient.instance.get('/academic/years/?is_current=true');
       final yl = years is Map ? years['results'] as List : years as List;
+      
       final Map<String, dynamic> payload = {
         'code': code,
         'title': cleanTitle,
@@ -348,11 +361,19 @@ class AppState extends ChangeNotifier {
         'is_published': true,
       };
       if (yl.isNotEmpty) payload['academic_year'] = yl.first['id'];
-      await ApiClient.instance.post('/academic/courses/', payload);
+
+      if (file == null) {
+        await ApiClient.instance.post('/academic/courses/', payload);
+      } else {
+        await ApiClient.instance.postMultipart('/academic/courses/', payload, file: file);
+      }
+
       await loadCourses();
       return null;
     } on ApiException catch (e) {
       return 'Erreur API : ${e.message}';
+    } catch (e) {
+      return 'Erreur : $e';
     }
   }
 
@@ -375,9 +396,6 @@ class AppState extends ChangeNotifier {
     }
     return null;
   }
-
-  bool hasSlotConflict(Slot s) => schedule.any((o) =>
-      o.classId == s.classId && o.weekday == s.weekday && o.start == s.start && o.room == s.room && o != s);
 
     Future<String?> addSlot(Slot s) async {
     try {
@@ -558,7 +576,7 @@ class AppState extends ChangeNotifier {
   /// Charge les quiz depuis l'API Django
   Future<void> loadQuizzes() async {
     try {
-      final data = await ApiClient.instance.get('/quiz/quizzes/');
+      final data = await ApiClient.instance.get('/assessment/quizzes/');
       final list = data is Map ? data['results'] as List : data as List;
 
       quizzes
@@ -586,7 +604,7 @@ class AppState extends ChangeNotifier {
   ///  FIX: charge les questions d'un quiz depuis l'API
   Future<List<Question>> loadQuestions(String quizId) async {
     try {
-      final data = await ApiClient.instance.get('/quiz/questions/?quiz=$quizId');
+      final data = await ApiClient.instance.get('/assessment/questions/?quiz=$quizId');
       final list = data is Map ? data['results'] as List : data as List;
       return list.map((raw) {
         final j = raw as Map<String, dynamic>;
@@ -619,7 +637,7 @@ class AppState extends ChangeNotifier {
 
     try {
       // 1. Créer le conteneur du Quiz
-      final quizJson = await ApiClient.instance.post('/quiz/quizzes/', {
+      final quizJson = await ApiClient.instance.post('/assessment/quizzes/', {
         'course': intCourseId,
         'title': title.trim(),
         'kind': 'single',
@@ -647,7 +665,7 @@ class AppState extends ChangeNotifier {
           });
         }
 
-        await ApiClient.instance.post('/quiz/questions/', {
+        await ApiClient.instance.post('/assessment/questions/', {
           'quiz': quizId,
           'text': q.text,
           'type': 'single',
@@ -673,7 +691,7 @@ class AppState extends ChangeNotifier {
     try {
       // Appel à l'API Django pour supprimer le quiz
       // ⚠️ Vérifie que ta classe ApiClient.instance possède bien une méthode .delete()
-      await ApiClient.instance.delete('/quiz/quizzes/$quizId/');
+      await ApiClient.instance.delete('/assessment/quizzes/$quizId/');
       
       // Si ça réussit, on le retire de la liste locale
       quizzes.removeWhere((q) => q.id == quizId);
@@ -1158,4 +1176,50 @@ Merci pour votre confiance.
       return null;
     } on ApiException catch (e) { return e.message; }
   }
+
+
+  Future<String?> updateAcademicCourse(
+    String courseId,
+    String title,
+    String subject,
+    String classId,
+    String teacherId,
+    String desc,
+  ) async {
+    if (user?.role != Role.admin) return 'Action réservée à l\'administrateur.';
+    
+    try {
+      final Map<String, dynamic> payload = {
+        'code': subject.trim().toUpperCase().replaceAll(' ', ''),
+        'title': title.trim(),
+        'description': desc.trim(),
+        'teacher': int.tryParse(teacherId),
+        'school_class': int.tryParse(classId),
+      };
+      
+      // On utilise PATCH pour modifier partiellement
+      await ApiClient.instance.patch('/academic/courses/$courseId/', payload);
+      await loadCourses();
+      return null;
+    } on ApiException catch (e) {
+      return 'Erreur API : ${e.message}';
+    } catch (e) {
+      return 'Erreur : $e';
+    }
+  }
+
+  Future<String?> deleteAcademicCourse(String courseId) async {
+    if (user?.role != Role.admin) return 'Action réservée à l\'administrateur.';
+    
+    try {
+      await ApiClient.instance.delete('/academic/courses/$courseId/');
+      await loadCourses(); 
+      return null;
+    } on ApiException catch (e) {
+      return 'Erreur API : ${e.message}';
+    } catch (e) {
+      return 'Erreur : $e';
+    }
+  }
+
 }

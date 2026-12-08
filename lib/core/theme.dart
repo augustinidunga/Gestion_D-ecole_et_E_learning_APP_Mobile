@@ -14,8 +14,11 @@ class AppColors {
   static const accent = Color(0xFF0FA37F);
   static const warn = Color(0xFFD98A2B);
   static const danger = Color(0xFFD05555);
-  static const bg = Color(0xFFE6EAF0);
-  static const surface = Color(0xFFE6EAF0);
+  
+  // ⬇️ AJOUT : Couleurs spécifiques pour le Neumorphism
+  static const bg = Color(0xFFE6EAF0); // Fond principal
+  static const surface = Color(0xFFE6EAF0); // Fond des cartes
+  
   static const text = Color(0xFF2B3138);
   static const textMuted = Color(0xFF5F6B7A);
   static const border = Colors.transparent;
@@ -475,4 +478,3 @@ class AppTheme {
     );
   }
 }
-

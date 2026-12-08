@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:file_picker/file_picker.dart';
 
 class ApiException implements Exception {
   final String message;
@@ -25,7 +26,7 @@ class ApiClient {
       return 'http://10.0.2.2:8000/api/v1';
     }
 
-    return 'http://194.180.176.236:81/api/v1';
+    return 'api/v1';
   }
 
   static const _timeout = Duration(seconds: 15);
@@ -47,7 +48,56 @@ class ApiClient {
   Future<dynamic> patch(String path, Map<String, dynamic> body) =>
       _send('PATCH', path, body);
   Future<dynamic> delete(String path) => _send('DELETE', path);
-  
+
+  // MÉTHODE CORRIGÉE POUR LA VERSION 13 DE FILE_PICKER 
+  Future<dynamic> postMultipart(String path, Map<String, dynamic> body, {PlatformFile? file}) async {
+    http.Response res;
+    try {
+      final request = http.MultipartRequest('POST', _uri(path));
+      
+      request.headers.addAll({
+        'Accept': 'application/json',
+        if (_access != null) 'Authorization': 'Bearer $_access',
+      });
+
+      body.forEach((key, value) {
+        if (value != null) {
+          request.fields[key] = value.toString();
+        }
+      });
+
+      if (file != null) {
+        // Utilisation de readAsBytes() qui est la méthode standard
+        final fileBytes = await file.readAsBytes();
+        
+        request.files.add(http.MultipartFile.fromBytes(
+          'file', 
+          fileBytes,
+          filename: file.name,
+        ));
+      }
+
+      res = await http.Response.fromStream(await request.send().timeout(_timeout));
+    } on Exception {
+      throw ApiException('Serveur injoignable. Vérifiez la connexion.');
+    }
+
+    if (res.statusCode == 401 && _refresh != null && await _refreshAccess()) {
+      return postMultipart(path, body, file: file); 
+    }
+
+    final data = res.body.isEmpty ? null : jsonDecode(utf8.decode(res.bodyBytes));
+
+    if (res.statusCode >= 400 && kDebugMode) {
+      debugPrint('🚨 ERREUR MULTIPART ${res.statusCode} sur $path');
+      debugPrint('📤 Reçu: ${res.body}');
+    }
+
+    if (res.statusCode >= 200 && res.statusCode < 300) return data;
+    throw ApiException(_errorMessage(data), res.statusCode);
+  }
+  //  FIN DE LA MÉTHODE CORRIGÉE 
+
   Future<dynamic> _send(String method, String path,
       [Map<String, dynamic>? body, bool retry = true]) async {
     http.Response res;
@@ -70,7 +120,6 @@ class ApiClient {
     final data =
         res.body.isEmpty ? null : jsonDecode(utf8.decode(res.bodyBytes));
 
-    // ✅ AJOUT : Logs pour voir l'erreur exacte renvoyée par Django
     if (res.statusCode >= 400 && kDebugMode) {
       debugPrint('🚨 ERREUR API ${res.statusCode} sur $path');
       debugPrint('📥 Envoyé: ${body != null ? jsonEncode(body) : "aucun body"}');
@@ -86,11 +135,10 @@ class ApiClient {
     if (data is Map) {
       if (data['detail'] != null) return data['detail'].toString();
       if (data.isNotEmpty) {
-        // ✅ AMÉLIORATION : Affiche le message exact du premier champ en erreur
         final firstErrorKey = data.keys.first;
         final v = data[firstErrorKey];
         final errorMsg = (v is List && v.isNotEmpty ? v.first : v).toString();
-        return '$firstErrorKey: $errorMsg'; // Ex: "student: Cet utilisateur n'est pas un étudiant."
+        return '$firstErrorKey: $errorMsg';
       }
     }
     return 'Erreur serveur.';
