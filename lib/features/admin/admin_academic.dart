@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:file_picker/file_picker.dart';
+
 
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -82,7 +84,7 @@ class _AdminAcademicState extends State<AdminAcademic> {
                           child: const Text('Annuler'),
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 130),
                       Expanded(
                         child: FilledButton(
                           onPressed: isLoading
@@ -133,13 +135,8 @@ class _AdminAcademicState extends State<AdminAcademic> {
     );
   }
 
-  // ═════════════════════════════════════════════════════════════════
-  // MODAL 2 : NOUVEAU COURS
-  // ═════════════════════════════════════════════════════════════════
-  // ═════════════════════════════════════════════════════════════════
-  // MODAL 2 : NOUVEAU COURS (avec pré-sélection de classe)
-  // ═════════════════════════════════════════════════════════════════
-  void _showCreateCourseModal({String? initialClassId}) {
+
+      void _showCreateCourseModal({String? initialClassId}) {
     final s = context.read<AppState>();
     if (s.teachers.isEmpty) {
       toast(context, 'Veuillez d\'abord créer un compte enseignant.');
@@ -154,160 +151,186 @@ class _AdminAcademicState extends State<AdminAcademic> {
     final subjectCtrl = TextEditingController();
     final descCtrl = TextEditingController();
     String? selectedTeacher;
-    String? selectedClass =
-        initialClassId; // 👈 On initialise avec la classe passée en paramètre
+    String? selectedClass = initialClassId;
     bool isLoading = false;
     String? error;
+    PlatformFile? selectedFile; 
 
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setModalState) => Dialog(
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 500),
+            constraints: const BoxConstraints(maxWidth: 500, maxHeight: 750), 
             child: Padding(
               padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(12),
+              child: SingleChildScrollView( 
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(Icons.menu_book, color: AppColors.primary),
                         ),
-                        child: const Icon(Icons.menu_book,
-                            color: AppColors.primary),
-                      ),
-                      const SizedBox(width: 12),
-                      const Text('Nouveau cours',
-                          style: TextStyle(
-                              fontSize: 18, fontWeight: FontWeight.w800)),
-                      const Spacer(),
-                      IconButton(
-                          onPressed: () => Navigator.pop(ctx),
-                          icon: const Icon(Icons.close)),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-                  TextField(
-                      controller: titleCtrl,
-                      decoration:
-                          _inputDeco('Titre du cours', Icons.title, context)),
-                  const SizedBox(height: 12),
-                  TextField(
-                      controller: subjectCtrl,
-                      decoration: _inputDeco(
-                          'Code matière (ex: INF301)', Icons.tag, context)),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    value: selectedClass,
-                    decoration: _inputDeco('Classe', Icons.class_, context),
-                    items: s.classes
-                        .map((c) =>
-                            DropdownMenuItem(value: c.id, child: Text(c.name)))
-                        .toList(),
-                    onChanged: (v) => setModalState(() => selectedClass = v),
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    value: selectedTeacher,
-                    decoration: _inputDeco('Enseignant', Icons.person, context),
-                    items: s.teachers
-                        .map((t) =>
-                            DropdownMenuItem(value: t.id, child: Text(t.name)))
-                        .toList(),
-                    onChanged: (v) => setModalState(() => selectedTeacher = v),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                      controller: descCtrl,
-                      maxLines: 3,
-                      decoration: _inputDeco('Description (optionnel)',
-                          Icons.description, context)),
-                  if (error != null) ...[
+                        const SizedBox(width: 12),
+                        const Text('Nouveau cours', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                        const Spacer(),
+                        IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close)),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    TextField(controller: titleCtrl, decoration: _inputDeco('Titre du cours', Icons.title, context)),
                     const SizedBox(height: 12),
-                    Text(error!,
-                        style:
-                            const TextStyle(color: Colors.red, fontSize: 13)),
-                  ],
-                  const SizedBox(height: 24),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => Navigator.pop(ctx),
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12)),
+                    TextField(controller: subjectCtrl, decoration: _inputDeco('Code matière (ex: INF301)', Icons.tag, context)),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      value: selectedClass,
+                      decoration: _inputDeco('Classe', Icons.class_, context),
+                      items: s.classes.map((c) => DropdownMenuItem(value: c.id, child: Text(c.name))).toList(),
+                      onChanged: (v) => setModalState(() => selectedClass = v),
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      value: selectedTeacher,
+                      decoration: _inputDeco('Enseignant', Icons.person, context),
+                      items: s.teachers.map((t) => DropdownMenuItem(value: t.id, child: Text(t.name))).toList(),
+                      onChanged: (v) => setModalState(() => selectedTeacher = v),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                        controller: descCtrl,
+                        maxLines: 2,
+                        decoration: _inputDeco('Description (optionnel)', Icons.description, context)),
+                    const SizedBox(height: 16),
+                    const Text('Support de cours (PDF / Vidéo)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                    const SizedBox(height: 8),
+                    InkWell(
+                      onTap: () async {
+                        final file = await FilePicker.pickFile(
+                          type: FileType.custom,
+                          allowedExtensions: ['pdf', 'mp4', 'mov', 'avi'],
+                        );
+                        if (file != null) {
+                          setModalState(() => selectedFile = file);
+                        }
+                      },
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: Neumo.of(context).surface,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: selectedFile != null ? AppColors.primary : AppColors.border,
+                            width: selectedFile != null ? 2 : 1,
                           ),
-                          child: const Text('Annuler'),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              selectedFile != null ? Icons.check_circle : Icons.upload_file,
+                              color: selectedFile != null ? AppColors.primary : Neumo.of(context).textMuted,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                selectedFile != null 
+                                    ? selectedFile!.name 
+                                    : 'Cliquez pour choisir un PDF ou une Vidéo',
+                                style: TextStyle(
+                                  color: selectedFile != null ? AppColors.text : Neumo.of(context).textMuted,
+                                  fontWeight: selectedFile != null ? FontWeight.w600 : FontWeight.normal,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (selectedFile != null)
+                              IconButton(
+                                icon: const Icon(Icons.close, size: 18, color: Colors.red),
+                                onPressed: () => setModalState(() => selectedFile = null),
+                              ),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: FilledButton(
-                          onPressed: isLoading
-                              ? null
-                              : () async {
-                                  if (titleCtrl.text.trim().isEmpty ||
-                                      subjectCtrl.text.trim().isEmpty ||
-                                      selectedTeacher == null ||
-                                      selectedClass == null) {
-                                    setModalState(() => error =
-                                        'Titre, code, classe et enseignant sont obligatoires.');
-                                    return;
-                                  }
-                                  setModalState(() {
-                                    isLoading = true;
-                                    error = null;
-                                  });
-
-                                  final err = await context
-                                      .read<AppState>()
-                                      .createAcademicCourse(
-                                        titleCtrl.text.trim(),
-                                        subjectCtrl.text.trim(),
-                                        selectedClass!,
-                                        selectedTeacher!,
-                                        descCtrl.text.trim(),
-                                      );
-
-                                  if (!context.mounted) return;
-                                  if (err != null) {
-                                    setModalState(() {
-                                      isLoading = false;
-                                      error = err;
-                                    });
-                                  } else {
-                                    Navigator.pop(ctx);
-                                    toast(context, 'Cours créé avec succès.');
-                                  }
-                                },
-                          style: FilledButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12)),
-                          ),
-                          child: isLoading
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                      strokeWidth: 2, color: Colors.white))
-                              : const Text('Créer le cours'),
-                        ),
-                      ),
+                    ),
+                    if (error != null) ...[
+                      const SizedBox(height: 12),
+                      Text(error!, style: const TextStyle(color: Colors.red, fontSize: 13)),
                     ],
-                  ),
-                ],
+                    const SizedBox(height: 24),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                            child: const Text('Annuler'),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: isLoading
+                                ? null
+                                : () async {
+                                    if (titleCtrl.text.trim().isEmpty ||
+                                        subjectCtrl.text.trim().isEmpty ||
+                                        selectedTeacher == null ||
+                                        selectedClass == null) {
+                                      setModalState(() => error = 'Titre, code, classe et enseignant sont obligatoires.');
+                                      return;
+                                    }
+                                    setModalState(() {
+                                      isLoading = true;
+                                      error = null;
+                                    });
+
+                                    final err = await context.read<AppState>().createAcademicCourse(
+                                          titleCtrl.text.trim(),
+                                          subjectCtrl.text.trim(),
+                                          selectedClass!,
+                                          selectedTeacher!,
+                                          descCtrl.text.trim(),
+                                          file: selectedFile, 
+                                        );
+
+                                    if (!context.mounted) return;
+                                    if (err != null) {
+                                      setModalState(() {
+                                        isLoading = false;
+                                        error = err;
+                                      });
+                                    } else {
+                                      Navigator.pop(ctx);
+                                      toast(context, 'Cours créé avec succès.');
+                                    }
+                                  },
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                            child: isLoading
+                                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                : const Text('Créer le cours'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -315,7 +338,6 @@ class _AdminAcademicState extends State<AdminAcademic> {
       ),
     );
   }
-
   // ═════════════════════════════════════════════════════════════════
   // NOUVEAU MODAL : LIER UN COURS À UNE CLASSE
   // ═════════════════════════════════════════════════════════════════
@@ -527,7 +549,11 @@ class _AdminAcademicState extends State<AdminAcademic> {
           const SizedBox(height: 16),
           _CoursesTable(
             courses: s.courses,
-            onLink: _showLinkCourseModal, // 👈 On passe la fonction ici
+            onLink: _showLinkCourseModal, //  On passe la fonction ici
+             onCreateQuiz: _showCreateQuizModal,
+              onEdit: _showEditCourseModal, 
+              onDelete: _showDeleteCourseModal,
+              //  On passe la fonction ici
           ),
 
           const SizedBox(height: 40),
@@ -555,8 +581,427 @@ class _AdminAcademicState extends State<AdminAcademic> {
       ),
     );
   }
+  void _showEditCourseModal(Course course) {
+    final s = context.read<AppState>();
+    final titleCtrl = TextEditingController(text: course.title);
+    final subjectCtrl = TextEditingController(text: course.subject);
+    final descCtrl = TextEditingController(text: course.description);
+    
+    String? selectedTeacher = course.teacherId;
+    String? selectedClass = course.classId;
+    bool isLoading = false;
+    String? error;
 
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setModalState) => Dialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 500),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Modifier le cours', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 20),
+                  TextField(controller: titleCtrl, decoration: _inputDeco('Titre du cours', Icons.title, context)),
+                  const SizedBox(height: 12),
+                  TextField(controller: subjectCtrl, decoration: _inputDeco('Code matière', Icons.tag, context)),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: selectedClass,
+                    decoration: _inputDeco('Classe', Icons.class_, context),
+                    items: s.classes.map((c) => DropdownMenuItem(value: c.id, child: Text(c.name))).toList(),
+                    onChanged: (v) => setModalState(() => selectedClass = v),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: selectedTeacher,
+                    decoration: _inputDeco('Enseignant', Icons.person, context),
+                    items: s.teachers.map((t) => DropdownMenuItem(value: t.id, child: Text(t.name))).toList(),
+                    onChanged: (v) => setModalState(() => selectedTeacher = v),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(controller: descCtrl, maxLines: 2, decoration: _inputDeco('Description', Icons.description, context)),
+                  if (error != null) ...[
+                    const SizedBox(height: 12),
+                    Text(error!, style: const TextStyle(color: Colors.red, fontSize: 13)),
+                  ],
+                  const SizedBox(height: 24),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          child: const Text('Annuler'),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: isLoading ? null : () async {
+                            if (titleCtrl.text.trim().isEmpty || selectedClass == null || selectedTeacher == null) {
+                              setModalState(() => error = 'Titre, classe et enseignant sont obligatoires.');
+                              return;
+                            }
+                            setModalState(() { isLoading = true; error = null; });
+                            
+                            final err = await context.read<AppState>().updateAcademicCourse(
+                              course.id, titleCtrl.text.trim(), subjectCtrl.text.trim(), selectedClass!, selectedTeacher!, descCtrl.text.trim()
+                            );
+                            
+                            if (!context.mounted) return;
+                            if (err != null) {
+                              setModalState(() { isLoading = false; error = err; });
+                            } else {
+                              Navigator.pop(ctx);
+                              toast(context, 'Cours modifié avec succès.');
+                            }
+                          },
+                          style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
+                          child: isLoading ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Text('Enregistrer'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+  // ═════════════════════════════════════════════════════════════════
+  // MODAL : NOUVEAU QUIZ (Adapté à votre API Django)
+  // ═════════════════════════════════════════════════════════════════
+  void _showCreateQuizModal(Course course) {
+    final titleCtrl = TextEditingController();
+    final daysCtrl = TextEditingController(text: '7'); // 7 jours par défaut
+    bool isLoading = false;
+    String? error;
 
+    // Liste pour stocker les questions du quiz
+    List<Question> questions = [];
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setModalState) {
+          
+          // Fonction pour ouvrir un sous-modal afin d'ajouter une question
+          void _addQuestionDialog() {
+            final qTextCtrl = TextEditingController();
+            final opt1Ctrl = TextEditingController();
+            final opt2Ctrl = TextEditingController();
+            final opt3Ctrl = TextEditingController();
+            final opt4Ctrl = TextEditingController();
+            int correctIndex = 0;
+
+            showDialog(
+              context: context,
+              builder: (qCtx) => StatefulBuilder(
+                builder: (qContext, setQState) => AlertDialog(
+                  title: const Text('Ajouter une question'),
+                  content: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextField(
+                          controller: qTextCtrl,
+                          decoration: _inputDeco('Énoncé de la question', Icons.help_outline, context),
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: opt1Ctrl,
+                          decoration: _inputDeco('Option 1 (Correcte par défaut)', Icons.check_circle_outline, context),
+                        ),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: opt2Ctrl,
+                          decoration: _inputDeco('Option 2', Icons.circle_outlined, context),
+                        ),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: opt3Ctrl,
+                          decoration: _inputDeco('Option 3', Icons.circle_outlined, context),
+                        ),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: opt4Ctrl,
+                          decoration: _inputDeco('Option 4', Icons.circle_outlined, context),
+                        ),
+                        const SizedBox(height: 16),
+                        DropdownButtonFormField<int>(
+                          value: correctIndex,
+                          decoration: _inputDeco('Bonne réponse', Icons.check, context),
+                          items: const [
+                            DropdownMenuItem(value: 0, child: Text('Option 1')),
+                            DropdownMenuItem(value: 1, child: Text('Option 2')),
+                            DropdownMenuItem(value: 2, child: Text('Option 3')),
+                            DropdownMenuItem(value: 3, child: Text('Option 4')),
+                          ],
+                          onChanged: (v) => setQState(() => correctIndex = v ?? 0),
+                        ),
+                      ],
+                    ),
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(qCtx),
+                      child: const Text('Annuler'),
+                    ),
+                    FilledButton(
+                      onPressed: () {
+                        if (qTextCtrl.text.trim().isEmpty || opt1Ctrl.text.trim().isEmpty) return;
+                        
+                        final newQ = Question(
+                          id: DateTime.now().millisecondsSinceEpoch.toString(),
+                          text: qTextCtrl.text.trim(),
+                          options: [
+                            opt1Ctrl.text.trim(),
+                            opt2Ctrl.text.trim(),
+                            opt3Ctrl.text.trim(),
+                            opt4Ctrl.text.trim(),
+                          ].where((o) => o.isNotEmpty).toList(),
+                          correct: correctIndex,
+                        );
+
+                        setModalState(() {
+                          questions.add(newQ);
+                        });
+                        Navigator.pop(qCtx);
+                      },
+                      child: const Text('Ajouter'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          return Dialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 550, maxHeight: 700),
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // En-tête
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(Icons.quiz, color: AppColors.primary),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('Nouveau Quiz', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                              Text('Cours : ${course.title}', style: TextStyle(fontSize: 12, color: Neumo.of(context).textMuted)),
+                            ],
+                          ),
+                        ),
+                        IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close)),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+
+                    // Titre du quiz
+                    TextField(
+                      controller: titleCtrl,
+                      decoration: _inputDeco('Titre du quiz (ex: Examen final)', Icons.title, context),
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Durée de disponibilité (en jours)
+                    TextField(
+                      controller: daysCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: _inputDeco('Disponible pendant (en jours)', Icons.timer, context),
+                    ),
+                    const SizedBox(height: 20),
+
+                    // Section Questions
+                    Row(
+                      children: [
+                        Text('Questions (${questions.length})', style: const TextStyle(fontWeight: FontWeight.bold)),
+                        const Spacer(),
+                        TextButton.icon(
+                          onPressed: _addQuestionDialog,
+                          icon: const Icon(Icons.add, size: 18),
+                          label: const Text('Ajouter une question'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+
+                    // Liste des questions ajoutées
+                    if (questions.isEmpty)
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: Neumo.of(context).surface,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Text('Aucune question ajoutée pour le moment.', style: TextStyle(color: Neumo.of(context).textMuted)),
+                      )
+                    else
+                      Container(
+                        constraints: const BoxConstraints(maxHeight: 200),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: AppColors.border),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: ListView.separated(
+                          shrinkWrap: true,
+                          itemCount: questions.length,
+                          separatorBuilder: (_, __) => const Divider(height: 1),
+                          itemBuilder: (context, index) {
+                            final q = questions[index];
+                            return ListTile(
+                              dense: true,
+                              title: Text(q.text),
+                              subtitle: Text('Bonne réponse : ${q.options[q.correct]}'),
+                              trailing: IconButton(
+                                icon: const Icon(Icons.delete, color: Colors.red, size: 20),
+                                onPressed: () {
+                                  setModalState(() {
+                                    questions.removeAt(index);
+                                  });
+                                },
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+
+                    if (error != null) ...[
+                      const SizedBox(height: 12),
+                      Text(error!, style: const TextStyle(color: Colors.red, fontSize: 13)),
+                    ],
+
+                    const SizedBox(height: 24),
+
+                    // Boutons Annuler / Créer
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                            child: const Text('Annuler'),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: isLoading ? null : () async {
+                              if (titleCtrl.text.trim().isEmpty) {
+                                setModalState(() => error = 'Le titre est obligatoire.');
+                                return;
+                              }
+                              if (questions.isEmpty) {
+                                setModalState(() => error = 'Ajoutez au moins une question.');
+                                return;
+                              }
+                              final days = int.tryParse(daysCtrl.text.trim());
+                              if (days == null || days <= 0) {
+                                setModalState(() => error = 'Nombre de jours invalide.');
+                                return;
+                              }
+
+                              setModalState(() {
+                                isLoading = true;
+                                error = null;
+                              });
+
+                              // 👇 APPEL À VOTRE FONCTION EXISTANTE 👇
+                              final err = await context.read<AppState>().createQuiz(
+                                course.id,
+                                titleCtrl.text.trim(),
+                                days,
+                                questions,
+                              );
+
+                              if (!context.mounted) return;
+                              if (err != null) {
+                                setModalState(() {
+                                  isLoading = false;
+                                  error = err;
+                                });
+                              } else {
+                                Navigator.pop(ctx);
+                                toast(context, 'Quiz créé avec succès.');
+                              }
+                            },
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                            child: isLoading
+                                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                : const Text('Créer le quiz'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+    void _showDeleteCourseModal(Course course) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Supprimer le cours ?'),
+        content: Text('Voulez-vous vraiment supprimer le cours "${course.title}" ? Cette action est irréversible.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () async {
+              final err = await context.read<AppState>().deleteAcademicCourse(course.id);
+              if (!context.mounted) return;
+              Navigator.pop(ctx);
+              if (err != null) {
+                toast(context, 'Erreur : $err');
+              } else {
+                toast(context, 'Cours supprimé avec succès.');
+              }
+            },
+            child: const Text('Supprimer'),
+          ),
+        ],
+      ),
+    );
+  }
   // ═════════════════════════════════════════════════════════════════
   // MODAL 3 : PROGRAMMER UN CRÉNEAU
   // ═════════════════════════════════════════════════════════════════
@@ -876,6 +1321,7 @@ class _ClassesTable extends StatelessWidget {
                 Expanded(flex: 4, child: _Th('NOM DE LA CLASSE')),
                 Expanded(flex: 2, child: _Th('ÉTUDIANTS')),
                 Expanded(flex: 2, child: _Th('MATIÈRES')),
+                Expanded(child: Text('QUIZ', style: TextStyle(fontWeight: FontWeight.w600))),
                 Expanded(flex: 2, child: _Th('CRÉNEAUX / SEM.')),
               ],
             ),
@@ -954,19 +1400,20 @@ class _ClassesTable extends StatelessWidget {
   }
 }
 
-// ═════════════════════════════════════════════════════════════════
-// TABLEAU DES COURS (AVEC BOUTON DE LIAISON)
-// ═════════════════════════════════════════════════════════════════
-// ═════════════════════════════════════════════════════════════════
-// TABLEAU DES COURS (AVEC INSCRIPTIONS)
-// ═════════════════════════════════════════════════════════════════
+
 class _CoursesTable extends StatelessWidget {
   final List<Course> courses;
-  final Function(Course) onLink; // Callback pour ouvrir le modal d'inscription
+  final Function(Course) onLink;
+  final Function(Course) onCreateQuiz;
+  final Function(Course) onEdit; 
+final Function(Course) onDelete;
 
   const _CoursesTable({
     required this.courses,
     required this.onLink,
+    required this.onCreateQuiz,
+    required this.onEdit,
+    required this.onDelete,
   });
 
   @override
@@ -991,7 +1438,8 @@ class _CoursesTable extends StatelessWidget {
                 Expanded(flex: 2, child: _Th('MATIÈRE')),
                 Expanded(flex: 3, child: _Th('ENSEIGNANT')),
                 Expanded(flex: 2, child: _Th('INSCRIPTIONS')),
-                SizedBox(width: 60, child: _Th('ACTIONS')),
+                Expanded(flex: 2, child: _Th('QUIZ')),
+                SizedBox(width: 130, child: _Th('ACTIONS')), // 👈 Modifié : 90 au lieu de 60
               ],
             ),
           ),
@@ -1010,18 +1458,16 @@ class _CoursesTable extends StatelessWidget {
               itemBuilder: (context, index) {
                 final c = courses[index];
                 final teacherName = s.userById(c.teacherId)?.name ?? 'Inconnu';
-
-                // 👇 Calcul du nombre d'étudiants inscrits
-                // Option 1 : Si ton modèle Course a un champ 'enrolledCount' (via l'API)
-                // Option 2 : Sinon, on compte les étudiants de la classe
                 final int enrolledCount = _getEnrolledCount(s, c);
 
+                // ✅ Calcul du nombre de quiz pour ce cours
+                final quizCount = s.quizzes.where((q) => q.courseId == c.id).length;
+
                 return Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
                   child: Row(
                     children: [
-                      // 👇 Titre avec overflow
+                      // 👇 Titre
                       Expanded(
                         flex: 5,
                         child: Text(
@@ -1032,7 +1478,7 @@ class _CoursesTable extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      // 👇 Matière avec overflow
+                      // 👇 Matière
                       Expanded(
                         flex: 2,
                         child: Text(
@@ -1043,7 +1489,7 @@ class _CoursesTable extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      // 👇 Enseignant avec overflow
+                      // 👇 Enseignant
                       Expanded(
                         flex: 3,
                         child: Text(
@@ -1067,14 +1513,60 @@ class _CoursesTable extends StatelessWidget {
                                   : Neumo.of(context).textMuted),
                         ),
                       ),
-                      // 👇 Bouton d'action
+                      // ✅ Quiz
+                      Expanded(
+                        flex: 2,
+                        child: Text(
+                          '$quizCount quiz',
+                          style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: quizCount > 0 ? FontWeight.w600 : FontWeight.normal,
+                              color: quizCount > 0 ? AppColors.primary : Neumo.of(context).textMuted),
+                        ),
+                      ),
+                      // 👇 Boutons d'action (MODIFIÉ ICI)
                       SizedBox(
-                        width: 60,
-                        child: IconButton(
-                          tooltip: 'Inscrire une classe',
-                          onPressed: () => onLink(c),
-                          icon: const Icon(Icons.group_add,
-                              size: 18, color: AppColors.primary),
+                        width: 230, // 👈 Modifié : 130 au lieu de 90 pour faire tenir 3 boutons
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // 👇 NOUVEAU BOUTON QUIZ
+                            IconButton(
+                              tooltip: 'Créer un quiz',
+                              onPressed: () => onCreateQuiz(c),
+                              icon: const Icon(Icons.quiz, size: 18, color: AppColors.primary),
+                            ),
+                             IconButton(
+                              tooltip: 'Visualiser (PDF/Vidéo)',
+                              onPressed: () {
+                                // Si vous avez une URL dans votre modèle Course :
+                                // final url = c.fileUrl;
+                                // if (url != null) launchUrl(Uri.parse(url));
+                                toast(context, 'Visualisation du fichier à venir.');
+                              },
+                              icon: const Icon(Icons.visibility, size: 18, color: Colors.blue),
+                            ),
+                              // 2. Bouton Modifier (Ajouté)
+                            IconButton(
+                              tooltip: 'Modifier le cours',
+                              onPressed: () => onEdit(c), // 👈 Appel de la fonction
+                              icon: const Icon(Icons.edit, size: 18, color: Colors.orange),
+                            ),
+                            // 3. Bouton Supprimer (Ajouté)
+                            IconButton( 
+                              tooltip: 'Supprimer le cours',
+                              onPressed: () => onDelete(c), // 👈 Appel de la fonction
+                              icon: const Icon(Icons.delete, size: 18, color: Colors.red),
+                            ),
+                            // Bouton existant pour inscrire une classe
+                            IconButton(
+                              tooltip: 'Inscrire une classe',
+                              onPressed: () => onLink(c),
+                              icon: const Icon(Icons.group_add, size: 18, color: AppColors.primary),
+                            ),
+
+                           
+                          ],
                         ),
                       ),
                     ],
@@ -1087,21 +1579,13 @@ class _CoursesTable extends StatelessWidget {
     );
   }
 
-  /// 👇 Calcule le nombre d'étudiants inscrits au cours
   int _getEnrolledCount(AppState s, Course c) {
-    // Option 1 : Si ton modèle Course a un champ 'enrolledCount' (renvoyé par l'API)
-    // return c.enrolledCount ?? 0;
-
-    // Option 2 : On compte les étudiants de la même classe que le cours
-    // (logique simplifiée : tous les étudiants de la classe sont considérés inscrits)
     final studentsInClass = s.users
         .where((u) => u.role == Role.student && u.classId == c.classId)
         .length;
-
     return studentsInClass;
   }
 }
-
 // ═════════════════════════════════════════════════════════════════
 // NOUVEAU WIDGET : EMPLOI DU TEMPS (Inchangé, avec les corrections)
 // ═════════════════════════════════════════════════════════════════

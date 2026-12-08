@@ -49,17 +49,14 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Si on est sur le Web, on affiche TOUJOURS le design 2 colonnes
     if (kIsWeb) {
       return _buildWebLayout(context);
     }
-
-    // Sur mobile (Android/iOS), on garde le design centré
     return _buildMobileLayout(context);
   }
 
   // ==========================================
-  // DESIGN MOBILE (TON CODE ACTUEL, INCHANGÉ)
+  // DESIGN MOBILE
   // ==========================================
   Widget _buildMobileLayout(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -95,7 +92,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   // ==========================================
-  // DESIGN WEB (NOUVEAU - 2 COLONNES)
+  // DESIGN WEB (2 COLONNES avec Image)
   // ==========================================
   Widget _buildWebLayout(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
@@ -103,47 +100,49 @@ class _LoginScreenState extends State<LoginScreen> {
       backgroundColor: Neumo.of(context).bg,
       body: Row(
         children: [
-          // --- MOITIÉ GAUCHE : Branding / Design ---
+          // --- MOITIÉ GAUCHE : Image de l'école + Texte ---
           Expanded(
             flex: 6,
             child: Container(
               decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [AppColors.primary, AppColors.primaryLight],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+                image: DecorationImage(
+                  image: AssetImage('assets/images/ecole_bg.jpeg'),
+                  fit: BoxFit.cover,
                 ),
               ),
-              child: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(24),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.1),
-                        shape: BoxShape.circle,
+              child: Container(
+                color: Colors.black.withOpacity(0.5), // Voile sombre
+                child: Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(24),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.1),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.school_rounded,
+                            size: 80, color: Colors.white),
                       ),
-                      child: const Icon(Icons.school_rounded,
-                          size: 80, color: Colors.white),
-                    ),
-                    const SizedBox(height: 32),
-                    const Text(
-                      "EduConnect",
-                      style: TextStyle(
-                        fontSize: 48,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                        letterSpacing: 1.2,
+                      const SizedBox(height: 32),
+                      const Text(
+                        "EduConnect",
+                        style: TextStyle(
+                          fontSize: 48,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                          letterSpacing: 1.2,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      "La plateforme de gestion scolaire\net d'e-learning tout-en-un.",
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 20, color: Colors.white70),
-                    ),
-                  ],
+                      const SizedBox(height: 16),
+                      const Text(
+                        "La plateforme de gestion scolaire\net d'e-learning tout-en-un.",
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 20, color: Colors.white70),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -157,8 +156,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 padding: const EdgeInsets.all(40),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 430),
-                  child: _buildLoginForm(
-                      context, l10n), // On réutilise ton formulaire !
+                  child: _buildLoginForm(context, l10n),
                 ),
               ),
             ),
@@ -169,9 +167,8 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   // ==========================================
-  // LE FORMULAIRE PARTAGÉ (MOBILE + WEB)
+  // LE FORMULAIRE PARTAGÉ
   // ==========================================
-  // J'ai extrait le contenu de ta colonne ici pour éviter de dupliquer le code
   Widget _buildLoginForm(BuildContext context, AppLocalizations l10n) {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -296,8 +293,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     loading: _loading,
                   ),
                 ),
-
-                // --- SUPPRESSION DE L'ACCÈS DÉMO SUR LE WEB ---
                 if (!kIsWeb) ...[
                   const SizedBox(height: 10),
                   const Divider(),
@@ -335,7 +330,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     ],
                   ),
                 ],
-                // Espacement pour faire joli quand les boutons démo sont masqués sur le Web
                 const SizedBox(height: 10),
               ],
             ),

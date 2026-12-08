@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/theme.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
 import 'admin_academic.dart';
@@ -34,7 +35,8 @@ class _AdminWebLayoutState extends State<AdminWebLayout> {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
-    final base = Theme.of(context);
+    final palette = Neumo.of(context);
+
     final pages = <Widget>[
       _Home(onGo: (i) => setState(() => _i = i)),
       const AdminAccounts(),
@@ -42,29 +44,32 @@ class _AdminWebLayoutState extends State<AdminWebLayout> {
       const AdminFinance(),
       const AdminAnnouncements(),
     ];
-    return Theme(
-      data: base.copyWith(scaffoldBackgroundColor: WebColors.bg),
-      child: Scaffold(
-        backgroundColor: WebColors.bg,
-        body: Row(children: [
-          _sidebar(s),
-          Expanded(
-            child: Column(children: [
-              _topBar(s),
-              Expanded(child: IndexedStack(index: _i, children: pages)),
-            ]),
-          ),
-        ]),
-      ),
+
+    return Scaffold(
+      backgroundColor: palette.bg,
+      body: Row(children: [
+        _sidebar(s, palette),
+        Expanded(
+          child: Column(children: [
+            _topBar(s, palette),
+            Expanded(child: IndexedStack(index: _i, children: pages)),
+          ]),
+        ),
+      ]),
     );
   }
 
-  // ─── SIDEBAR ───
-  Widget _sidebar(AppState s) => Container(
+  Widget _sidebar(AppState s, NeumoPalette palette) => Container(
         width: 260,
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          border: Border(right: BorderSide(color: WebColors.line)),
+        decoration: BoxDecoration(
+          color: palette.bg,
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.darkShadow.withOpacity(0.3),
+              offset: const Offset(4, 0),
+              blurRadius: 15,
+            ),
+          ],
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Padding(
@@ -74,11 +79,11 @@ class _AdminWebLayoutState extends State<AdminWebLayout> {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                      colors: [WebColors.sky, WebColors.skyDark]),
+                  color: palette.bg,
                   borderRadius: BorderRadius.circular(14),
+                  boxShadow: Neumo.raised(context, elevation: 5),
                 ),
-                child: const Icon(Icons.school_rounded, color: Colors.white),
+                child: const Icon(Icons.school_rounded, color: AppColors.primary),
               ),
               const SizedBox(width: 12),
               const Column(
@@ -109,7 +114,6 @@ class _AdminWebLayoutState extends State<AdminWebLayout> {
               ],
             ),
           ),
-          const Divider(height: 1, color: WebColors.line),
           Padding(
             padding: const EdgeInsets.all(16),
             child: Row(children: [
@@ -152,25 +156,30 @@ class _AdminWebLayoutState extends State<AdminWebLayout> {
 
   Widget _nav(int i, String label, IconData icon) {
     final sel = _i == i;
+    final palette = Neumo.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Material(
-        color: sel ? WebColors.ink : Colors.transparent,
+        color: palette.bg,
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
           onTap: () => setState(() => _i = i),
-          child: Padding(
+          child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              boxShadow: sel ? Neumo.inset(context, elevation: 4) : [],
+            ),
             child: Row(children: [
               Icon(icon,
-                  size: 18, color: sel ? WebColors.sky : WebColors.muted),
+                  size: 18, color: sel ? AppColors.primary : WebColors.muted),
               const SizedBox(width: 12),
               Text(label,
                   style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
-                      color: sel ? Colors.white : WebColors.ink)),
+                      color: sel ? AppColors.primary : WebColors.ink)),
             ]),
           ),
         ),
@@ -178,22 +187,18 @@ class _AdminWebLayoutState extends State<AdminWebLayout> {
     );
   }
 
-   // ─── TOP BAR  ───
-  Widget _topBar(AppState s) => Container(
+  Widget _topBar(AppState s, NeumoPalette palette) => Container(
         height: 72,
         padding: const EdgeInsets.symmetric(horizontal: 32),
-        decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: WebColors.line)),
-        ),
         child: Row(children: [
           Container(
             width: 300,
             height: 40,
             padding: const EdgeInsets.symmetric(horizontal: 12),
             decoration: BoxDecoration(
-              color: Colors.white,
-              border: Border.all(color: WebColors.line),
+              color: palette.bg,
               borderRadius: BorderRadius.circular(12),
+              boxShadow: Neumo.inset(context, elevation: 3),
             ),
             child: const Row(children: [
               Icon(Icons.search, size: 18, color: WebColors.muted),
@@ -202,9 +207,10 @@ class _AdminWebLayoutState extends State<AdminWebLayout> {
                   style: TextStyle(color: WebColors.muted, fontSize: 13)),
             ]),
           ),
-          
         ]),
-      );}
+      );
+}
+
 // ───────────────────────── ACCUEIL ─────────────────────────
 class _Home extends StatelessWidget {
   final void Function(int) onGo;
@@ -213,13 +219,13 @@ class _Home extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
+    final palette = Neumo.of(context);
     final stats = s.adminStats();
     final recent = s.users.reversed.take(6).toList();
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(32),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        // Hero + résumé
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
             child: Column(
@@ -244,16 +250,18 @@ class _Home extends StatelessWidget {
           ),
           Container(
             width: 380,
+            padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Colors.white,
-              border: Border.all(color: WebColors.line),
-              borderRadius: BorderRadius.circular(16),
+              color: palette.bg,
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: Neumo.raised(context, elevation: 8),
             ),
-            clipBehavior: Clip.antiAlias,
             child: Column(children: [
-              _sumRow('Étudiants', '${stats['students']}', false),
-              _sumRow('Enseignants', '${stats['teachers']}', true),
-              _sumRow('Administrateurs', '${stats['admins']}', false),
+              _sumRow('Étudiants', '${stats['students']}', false, palette, context),
+              const SizedBox(height: 8),
+              _sumRow('Enseignants', '${stats['teachers']}', true, palette, context),
+              const SizedBox(height: 8),
+              _sumRow('Administrateurs', '${stats['admins']}', false, palette, context),
             ]),
           ),
         ]),
@@ -261,7 +269,6 @@ class _Home extends StatelessWidget {
         const Divider(color: WebColors.line),
         const SizedBox(height: 20),
 
-        // KPIs CLIQUABLES
         Row(children: [
           _Kpi(
             label: 'COURS PUBLIÉS',
@@ -357,12 +364,11 @@ class _Home extends StatelessWidget {
         ]),
         const SizedBox(height: 28),
 
-        // Tableau derniers comptes
         Container(
           decoration: BoxDecoration(
-            color: Colors.white,
-            border: Border.all(color: WebColors.line),
-            borderRadius: BorderRadius.circular(16),
+            color: palette.bg,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: Neumo.raised(context, elevation: 8),
           ),
           clipBehavior: Clip.antiAlias,
           child: Column(children: [
@@ -378,7 +384,10 @@ class _Home extends StatelessWidget {
               ]),
             ),
             Container(
-              color: WebColors.skySoft,
+              decoration: BoxDecoration(
+                color: palette.bg,
+                boxShadow: Neumo.inset(context, elevation: 2),
+              ),
               padding:
                   const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               child: const Row(children: [
@@ -454,15 +463,20 @@ class _Home extends StatelessWidget {
     );
   }
 
-  Widget _sumRow(String l, String v, bool hl) => Container(
-        color: hl ? WebColors.sky : Colors.white,
+  // ✅ LE CONTEXT EST MAINTENANT DANS LES PARAMÈTRES
+  Widget _sumRow(String l, String v, bool hl, NeumoPalette palette, BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        decoration: BoxDecoration(
+          color: palette.bg,
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: Neumo.raised(context, elevation: 4),
+        ),
         child: Row(children: [
           Container(
             width: 6,
             height: 6,
             decoration: BoxDecoration(
-              color: hl ? Colors.white : WebColors.skyDark,
+              color: hl ? AppColors.primary : WebColors.skyDark,
               shape: BoxShape.circle,
             ),
           ),
@@ -471,11 +485,11 @@ class _Home extends StatelessWidget {
               child: Text(l,
                   style: TextStyle(
                       fontSize: 13,
-                      color: hl ? Colors.white : WebColors.ink))),
+                      color: hl ? AppColors.primary : WebColors.ink))),
           Text(v,
               style: TextStyle(
                   fontWeight: FontWeight.w800,
-                  color: hl ? Colors.white : WebColors.ink)),
+                  color: hl ? AppColors.primary : WebColors.ink)),
         ]),
       );
 
@@ -495,7 +509,6 @@ class _Th extends StatelessWidget {
           color: WebColors.muted));
 }
 
-// ───────────────────────── KPI CLIQUABLE ─────────────────────────
 class _Kpi extends StatefulWidget {
   final String label, value, sub;
   final IconData icon;
@@ -519,7 +532,9 @@ class _KpiState extends State<_Kpi> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = Neumo.of(context);
     final fg = widget.highlight ? Colors.white : WebColors.ink;
+
     return Expanded(
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
@@ -532,37 +547,16 @@ class _KpiState extends State<_Kpi> {
             transform: Matrix4.translationValues(0, _hover ? -3 : 0, 0),
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              gradient: widget.highlight
-                  ? const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [WebColors.sky, WebColors.skyDark])
-                  : null,
-              color: widget.highlight ? null : Colors.white,
-              border: Border.all(
-                  color: widget.highlight
-                      ? Colors.transparent
-                      : WebColors.line),
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                if (widget.highlight)
-                  BoxShadow(
-                      color: WebColors.sky.withValues(alpha: .35),
-                      blurRadius: 24,
-                      offset: const Offset(0, 10))
-                else if (_hover)
-                  BoxShadow(
-                      color: WebColors.sky.withValues(alpha: .18),
-                      blurRadius: 20,
-                      offset: const Offset(0, 8)),
-              ],
+              color: widget.highlight ? AppColors.primary : palette.bg,
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: Neumo.raised(context, elevation: _hover ? 12 : 8),
             ),
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Icon(widget.icon,
                     size: 18,
-                    color: widget.highlight ? Colors.white : WebColors.skyDark),
+                    color: widget.highlight ? Colors.white : AppColors.primary),
                 const SizedBox(width: 8),
                 Text(widget.label,
                     style: TextStyle(
@@ -578,7 +572,7 @@ class _KpiState extends State<_Kpi> {
                       size: 12,
                       color: widget.highlight
                           ? Colors.white
-                          : WebColors.skyDark),
+                          : AppColors.primary),
               ]),
               const SizedBox(height: 14),
               Text(widget.value,
@@ -601,7 +595,7 @@ class _KpiState extends State<_Kpi> {
   }
 }
 
-// ───────────────────────── MODAL 1 : Créer un compte (CORRIGÉ) ─────────────────────────
+// ───────────────────────── MODAUX (Inchangés) ─────────────────────────
 class CreateAccountModal extends StatefulWidget {
   const CreateAccountModal({super.key});
   @override
@@ -667,13 +661,11 @@ class _CreateAccountModalState extends State<CreateAccountModal> {
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: ConstrainedBox(
-        // 👇 AJOUT : maxHeight pour éviter le débordement
         constraints: const BoxConstraints(maxWidth: 480, maxHeight: 600), 
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Form(
             key: _formKey,
-            // 👇 AJOUT : SingleChildScrollView pour rendre le contenu défilable
             child: SingleChildScrollView( 
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -729,7 +721,6 @@ class _CreateAccountModalState extends State<CreateAccountModal> {
                     }).toList(),
                   ),
                   
-                  // CHAMPS CONDITIONNELS POUR ÉTUDIANT
                   if (_role == Role.student) ...[
                     const SizedBox(height: 16),
                     const Text('Classe',
@@ -748,7 +739,6 @@ class _CreateAccountModalState extends State<CreateAccountModal> {
                     _field(_academicYear, 'Année académique (ex: 2026-2027)', Icons.calendar_today),
                   ],
 
-                  // CHAMPS CONDITIONNELS POUR ENSEIGNANT/ADMIN
                   if (_role != Role.student) ...[
                     const SizedBox(height: 16),
                     const Text('Titre (Dr, MSc, PhD...)',
@@ -844,7 +834,6 @@ class _CreateAccountModalState extends State<CreateAccountModal> {
       );
 }
 
-// ───────────────────────── MODAL 2 : Détails d'un compte ─────────────────────────
 class AccountDetailModal extends StatelessWidget {
   final AppUser user;
   const AccountDetailModal({super.key, required this.user});
@@ -944,7 +933,6 @@ class AccountDetailModal extends StatelessWidget {
       );
 }
 
-// ───────────────────────── MODAL 3 : Détails d'un KPI ─────────────────────────
 class KpiItem {
   final String title, subtitle;
   final IconData icon;
