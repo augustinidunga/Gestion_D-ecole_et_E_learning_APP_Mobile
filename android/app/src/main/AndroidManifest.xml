@@ -1,4 +1,25 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    
+    
+    <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="votre.nom.de.package">
+
+   
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="http" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="file" />
+        </intent>
+    </queries>
+   
     <application
         android:usesCleartextTraffic="true"
         android:label="ecole_elearning"

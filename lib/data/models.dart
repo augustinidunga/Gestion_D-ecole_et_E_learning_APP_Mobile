@@ -72,6 +72,7 @@ class Course {
   final String id, title, subject, teacherId, classId;
   final String description;
   final List<Lesson> lessons;
+  final String? fileUrl;
   
   Course({
     required this.id,
@@ -81,9 +82,10 @@ class Course {
     required this.classId,
     this.description = '',
     List<Lesson>? lessons,
+    required this.fileUrl,
   }) : lessons = lessons != null ? List<Lesson>.of(lessons) : <Lesson>[];
 
-  // ✅ AJOUT : Pour lire les cours depuis Django
+  //  AJOUT : Pour lire les cours depuis Django
   factory Course.fromApiJson(Map<String, dynamic> json) {
     return Course(
       id: json['id'].toString(),
@@ -92,6 +94,7 @@ class Course {
       teacherId: json['teacher']?.toString() ?? '',
       classId: json['school_class']?.toString() ?? '',
       description: json['description'] ?? '',
+      fileUrl: json['file_url'] ?? '',
     );
   }
 }
@@ -146,7 +149,7 @@ class Quiz {
   final int durationMinutes;
   final int maxAttempts;
   
-  // ✅ AJOUTS pour correspondre à ton API Django
+  //  AJOUTS pour correspondre à ton API Django
   final String description;
   final String kind;
   final bool isPublished;

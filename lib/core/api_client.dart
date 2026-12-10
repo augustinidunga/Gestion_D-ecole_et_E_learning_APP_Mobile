@@ -34,7 +34,9 @@ class ApiClient {
   String? _access;
   String? _refresh;
 
+
   Uri _uri(String path) => Uri.parse('$baseUrl$path');
+  String? get accessToken => _access; 
 
   Map<String, String> get _headers => {
         'Content-Type': 'application/json',
@@ -51,51 +53,50 @@ class ApiClient {
 
   // MÉTHODE CORRIGÉE POUR LA VERSION 13 DE FILE_PICKER 
   Future<dynamic> postMultipart(String path, Map<String, dynamic> body, {PlatformFile? file}) async {
-    http.Response res;
-    try {
-      final request = http.MultipartRequest('POST', _uri(path));
-      
-      request.headers.addAll({
-        'Accept': 'application/json',
-        if (_access != null) 'Authorization': 'Bearer $_access',
-      });
+  http.Response res;
+  try {
+    final request = http.MultipartRequest('POST', _uri(path));
+    
+    request.headers.addAll({
+      'Accept': 'application/json',
+      if (_access != null) 'Authorization': 'Bearer $_access',
+    });
 
-      body.forEach((key, value) {
-        if (value != null) {
-          request.fields[key] = value.toString();
-        }
-      });
-
-      if (file != null) {
-        // Utilisation de readAsBytes() qui est la méthode standard
-        final fileBytes = await file.readAsBytes();
-        
-        request.files.add(http.MultipartFile.fromBytes(
-          'file', 
-          fileBytes,
-          filename: file.name,
-        ));
+    body.forEach((key, value) {
+      if (value != null) {
+        request.fields[key] = value.toString();
       }
+    });
 
-      res = await http.Response.fromStream(await request.send().timeout(_timeout));
-    } on Exception {
-      throw ApiException('Serveur injoignable. Vérifiez la connexion.');
+    if (file != null) {
+      final fileBytes = await file.readAsBytes();
+      
+      request.files.add(http.MultipartFile.fromBytes(
+        'file', 
+        fileBytes,
+        filename: file.name,
+      ));
     }
 
-    if (res.statusCode == 401 && _refresh != null && await _refreshAccess()) {
-      return postMultipart(path, body, file: file); 
-    }
-
-    final data = res.body.isEmpty ? null : jsonDecode(utf8.decode(res.bodyBytes));
-
-    if (res.statusCode >= 400 && kDebugMode) {
-      debugPrint('🚨 ERREUR MULTIPART ${res.statusCode} sur $path');
-      debugPrint('📤 Reçu: ${res.body}');
-    }
-
-    if (res.statusCode >= 200 && res.statusCode < 300) return data;
-    throw ApiException(_errorMessage(data), res.statusCode);
+    res = await http.Response.fromStream(await request.send().timeout(_timeout));
+  } on Exception {
+    throw ApiException('Serveur injoignable. Vérifiez la connexion.');
   }
+
+  if (res.statusCode == 401 && _refresh != null && await _refreshAccess()) {
+    return postMultipart(path, body, file: file); 
+  }
+
+  final data = res.body.isEmpty ? null : jsonDecode(utf8.decode(res.bodyBytes));
+
+  if (res.statusCode >= 400 && kDebugMode) {
+    debugPrint('ERREUR MULTIPART ${res.statusCode} sur $path');
+    debugPrint('Recu: ${res.body}');
+  }
+
+  if (res.statusCode >= 200 && res.statusCode < 300) return data;
+  throw ApiException(_errorMessage(data), res.statusCode);
+}
   //  FIN DE LA MÉTHODE CORRIGÉE 
 
   Future<dynamic> _send(String method, String path,

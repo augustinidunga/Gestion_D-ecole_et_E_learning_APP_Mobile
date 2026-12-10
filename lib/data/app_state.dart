@@ -245,6 +245,7 @@ class AppState extends ChangeNotifier {
       // ✅ FIX: harmonisation des champs classe
       classId: (j['school_class'] ?? j['class_id'])?.toString() ?? '',
       description: j['description'] as String? ?? '',
+      fileUrl: j['file_url'] as String? ?? '',
     );
   }
 

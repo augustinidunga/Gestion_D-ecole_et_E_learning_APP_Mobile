@@ -1,12 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:file_picker/file_picker.dart';
-
+import 'package:url_launcher/url_launcher.dart';
+import 'package:open_filex/open_filex.dart';
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart'; 
+import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
+import '../../core/api_client.dart';
 
 class AdminAcademic extends StatefulWidget {
   const AdminAcademic({super.key});
@@ -15,6 +21,44 @@ class AdminAcademic extends StatefulWidget {
 }
 
 class _AdminAcademicState extends State<AdminAcademic> {
+
+    Future<void> _openPrivateFile(BuildContext context, String fileUrl) async {
+  try {
+    final token = ApiClient.instance.accessToken;
+
+    if (kIsWeb) {
+      final uri = Uri.parse(fileUrl);
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } else {
+        if (context.mounted) toast(context, 'Impossible d\'ouvrir le lien sur le web.');
+      }
+    } else {
+      final response = await http.get(
+        Uri.parse(fileUrl),
+        headers: {
+          if (token != null) 'Authorization': 'Bearer $token',
+        },
+      );
+
+      if (response.statusCode == 200) {
+        final dir = await getTemporaryDirectory();
+        final fileName = fileUrl.split('/').last.replaceAll('?', '');
+        final file = File('${dir.path}/$fileName');
+        await file.writeAsBytes(response.bodyBytes);
+
+        final result = await OpenFilex.open(file.path);
+        if (result.type != ResultType.done) {
+          if (context.mounted) toast(context, 'Impossible d\'ouvrir le fichier : ${result.message}');
+        }
+      } else {
+        if (context.mounted) toast(context, 'Erreur de téléchargement (${response.statusCode})');
+      }
+    }
+  } catch (e) {
+    if (context.mounted) toast(context, 'Erreur : $e');
+  }
+}
   // ═════════════════════════════════════════════════════════════════
   // MODAL 1 : NOUVELLE CLASSE
   // ═════════════════════════════════════════════════════════════════
@@ -553,6 +597,7 @@ class _AdminAcademicState extends State<AdminAcademic> {
              onCreateQuiz: _showCreateQuizModal,
               onEdit: _showEditCourseModal, 
               onDelete: _showDeleteCourseModal,
+              onViewFile: _openPrivateFile 
               //  On passe la fonction ici
           ),
 
@@ -1407,6 +1452,7 @@ class _CoursesTable extends StatelessWidget {
   final Function(Course) onCreateQuiz;
   final Function(Course) onEdit; 
 final Function(Course) onDelete;
+final Function(BuildContext, String) onViewFile;
 
   const _CoursesTable({
     required this.courses,
@@ -1414,6 +1460,7 @@ final Function(Course) onDelete;
     required this.onCreateQuiz,
     required this.onEdit,
     required this.onDelete,
+    required this.onViewFile,
   });
 
   @override
@@ -1536,13 +1583,15 @@ final Function(Course) onDelete;
                               onPressed: () => onCreateQuiz(c),
                               icon: const Icon(Icons.quiz, size: 18, color: AppColors.primary),
                             ),
-                             IconButton(
+                            IconButton(
                               tooltip: 'Visualiser (PDF/Vidéo)',
                               onPressed: () {
-                                // Si vous avez une URL dans votre modèle Course :
-                                // final url = c.fileUrl;
-                                // if (url != null) launchUrl(Uri.parse(url));
-                                toast(context, 'Visualisation du fichier à venir.');
+                                // Vérifie si le cours a bien un fichier
+                                if (c.fileUrl != null && c.fileUrl!.isNotEmpty) {
+                                  onViewFile(context, c.fileUrl!); // APPEL DE LA FONCTION
+                                } else {
+                                  toast(context, 'Aucun support disponible pour ce cours.');
+                                }
                               },
                               icon: const Icon(Icons.visibility, size: 18, color: Colors.blue),
                             ),
@@ -1772,6 +1821,8 @@ class _TimetableWidget extends StatelessWidget {
       ),
     );
   }
+
+
 }
 
 // En-tête de colonne
